@@ -1,84 +1,286 @@
 package com.barberpro.app.ui.screens.printers
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.Print
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import com.barberpro.app.BarberProApp
 import com.barberpro.app.data.local.entities.BusinessEntity
+import com.barberpro.app.data.repository.BusinessRepository
+import com.barberpro.app.printer.PrinterManager
 import com.barberpro.app.ui.components.TopBar
 import com.barberpro.app.util.CurrencyFmt
+import com.barberpro.app.util.LogoStore
+import com.barberpro.app.util.TicketOptions
+import com.barberpro.app.util.TicketPrefs
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.launch
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun TicketCustomizationScreen(navController: NavController) {
-    val context = navController.context
-    val container = (context.applicationContext as com.barberpro.app.BarberProApp).container
-    val businessRepo = com.barberpro.app.data.repository.BusinessRepository(container)
+    val context = LocalContext.current
+    val container = (context.applicationContext as BarberProApp).container
+    val businessRepo = remember { BusinessRepository(container) }
+    val pm = remember { PrinterManager(context) }
+    val scope = rememberCoroutineScope()
+
     var business by remember { mutableStateOf<BusinessEntity?>(null) }
+    var opts by remember { mutableStateOf<TicketOptions?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     val snackbar = remember { SnackbarHostState() }
 
     LaunchedEffect(Unit) {
-        business = businessRepo.get().firstOrNull()
-        if (business == null) business = BusinessEntity()
+        business = businessRepo.get().firstOrNull() ?: BusinessEntity()
+        opts = TicketPrefs.options(context).firstOrNull() ?: TicketOptions()
     }
     LaunchedEffect(message) { message?.let { snackbar.showSnackbar(it); message = null } }
 
     val b = business ?: BusinessEntity()
+    val o = opts ?: TicketOptions()
+
+    val logoBitmap = remember(b.logoPath) { LogoStore.loadScaled(b.logoPath, maxPx = 512) }
+
+    val logoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    val path = LogoStore.import(context, uri)
+                    businessRepo.updateLogo(path)
+                    business = (business ?: BusinessEntity()).copy(logoPath = path)
+                    message = "Logo actualizado"
+                } catch (e: Exception) {
+                    message = "No se pudo guardar el logo: ${e.message}"
+                }
+            }
+        }
+    }
+
+    fun update(newOpts: TicketOptions) {
+        opts = newOpts
+        scope.launch { TicketPrefs.save(context, newOpts) }
+    }
 
     Scaffold(
         topBar = { TopBar(title = "Personalización de tickets", onBack = { navController.popBackStack() }) },
         snackbarHost = { SnackbarHost(snackbar) }
     ) { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text("Vista previa del ticket", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Card(Modifier.fillMaxWidth()) {
+                Column(
+                    Modifier.padding(12.dp).fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    if (o.showLogo && logoBitmap != null) {
+                        Image(
+                            bitmap = logoBitmap.asImageBitmap(),
+                            contentDescription = "Logo del negocio",
+                            modifier = Modifier.size(72.dp).clip(CircleShape),
+                            contentScale = ContentScale.Crop
+                        )
+                    }
                     Text(b.name.ifBlank { "Barber Pro" }, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
                     if (b.address.isNotBlank()) Text(b.address, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                     if (b.phone.isNotBlank()) Text("Tel: ${b.phone}", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
-                    Divider()
+                    if (o.headerNote.isNotBlank()) Text(o.headerNote, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+                    HorizontalDivider()
                     Text("Folio: BP-0001", fontFamily = FontFamily.Monospace)
                     Text("Fecha: 2026-12-04 10:30", fontFamily = FontFamily.Monospace)
                     Text("Cliente: Juan Pérez", fontFamily = FontFamily.Monospace)
                     Text("Barbero: Carlos", fontFamily = FontFamily.Monospace)
-                    Divider()
+                    HorizontalDivider()
                     Text("Corte clásico ........ $150.00", fontFamily = FontFamily.Monospace)
                     Text("Barba ............... $80.00", fontFamily = FontFamily.Monospace)
-                    Divider()
+                    HorizontalDivider()
                     Text("Subtotal ............ $230.00", fontFamily = FontFamily.Monospace)
-                    Text("IVA ${b.taxRate}% ............ $0.00", fontFamily = FontFamily.Monospace)
-                    Text("TOTAL ............... $230.00", fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
-                    Divider()
+                    if (o.showTax) {
+                        Text("IVA ${b.taxRate}% ............ ${CurrencyFmt.format(230.0 * b.taxRate / 100.0)}", fontFamily = FontFamily.Monospace)
+                    }
+                    Text(
+                        "TOTAL ............... ${CurrencyFmt.format(230.0 + if (o.showTax) 230.0 * b.taxRate / 100.0 else 0.0)}",
+                        fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace
+                    )
+                    HorizontalDivider()
                     Text("Método: Efectivo", fontFamily = FontFamily.Monospace)
-                    Text("¡Gracias por su visita!", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+                    if (o.footer.isNotBlank()) Text(o.footer, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                 }
             }
 
-            Text("Los datos del negocio se toman de Ajustes.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            HorizontalDivider()
 
+            // ---- Opciones ----
+            Text("Opciones", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Mostrar logo en el ticket", Modifier.weight(1f))
+                Switch(checked = o.showLogo, onCheckedChange = { update(o.copy(showLogo = it)) })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Mostrar línea de IVA", Modifier.weight(1f))
+                Switch(checked = o.showTax, onCheckedChange = { update(o.copy(showTax = it)) })
+            }
+
+            Text("Ancho del papel", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = o.paperWidthMm == 58,
+                    onClick = { update(o.copy(paperWidthMm = 58)) },
+                    label = { Text("58 mm") }
+                )
+                FilterChip(
+                    selected = o.paperWidthMm == 80,
+                    onClick = { update(o.copy(paperWidthMm = 80)) },
+                    label = { Text("80 mm") }
+                )
+            }
+
+            OutlinedTextField(
+                value = o.footer,
+                onValueChange = { update(o.copy(footer = it)) },
+                label = { Text("Pie de ticket") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = o.headerNote,
+                onValueChange = { update(o.copy(headerNote = it)) },
+                label = { Text("Nota superior (opcional)") },
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            HorizontalDivider()
+
+            // ---- Logo ----
+            Text("Logo del negocio", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (logoBitmap != null) {
+                    Image(
+                        bitmap = logoBitmap.asImageBitmap(),
+                        contentDescription = "Logo",
+                        modifier = Modifier.size(64.dp).clip(CircleShape),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Surface(modifier = Modifier.size(64.dp), shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.AddPhotoAlternate, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { logoPicker.launch("image/*") }, modifier = Modifier.height(40.dp)) {
+                        Icon(Icons.Default.AddPhotoAlternate, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Elegir logo")
+                    }
+                    if (b.logoPath != null) {
+                        TextButton(onClick = {
+                            scope.launch {
+                                businessRepo.updateLogo(null)
+                                business = b.copy(logoPath = null)
+                                message = "Logo quitado"
+                            }
+                        }, modifier = Modifier.height(40.dp)) { Text("Quitar") }
+                    }
+                }
+            }
+            Text(
+                "El logo se imprime en el centro del ticket (ESC/POS raster).",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            HorizontalDivider()
+
+            // ---- Acciones ----
             Button(
                 onClick = {
-                    // Simulación de ticket de prueba
-                    message = "Ticket de prueba generado (ancho ${if (b.currency == "MXN") "80" else "58"} mm). Conecta una impresora en Impresoras para imprimir."
+                    scope.launch {
+                        val target = pm.lastPrinter()
+                        if (target != null && !pm.isConnected) {
+                            val ok = pm.connect(target.address, target)
+                            if (!ok) {
+                                message = "No se pudo conectar. Ve a Impresoras."
+                                return@launch
+                            }
+                        }
+                        if (!pm.isConnected) {
+                            message = "Conecta una impresora primero (pantalla Impresoras)."
+                            return@launch
+                        }
+                        val widthDots = if (o.paperWidthMm == 58) 384 else 576
+                        pm.init(center = true)
+                        if (o.showLogo && logoBitmap != null) {
+                            pm.printLogo(logoBitmap, widthDots)
+                        }
+                        pm.bold(true)
+                        pm.printText(b.name.ifBlank { "Barber Pro" })
+                        pm.bold(false)
+                        if (b.address.isNotBlank()) pm.printText(b.address)
+                        if (b.phone.isNotBlank()) pm.printText("Tel: ${b.phone}")
+                        if (o.headerNote.isNotBlank()) pm.printText(o.headerNote)
+                        pm.printText("--------------------------------")
+                        pm.printText("Folio: BP-0001")
+                        pm.printText("Cliente: Juan Perez")
+                        pm.printText("Barbero: Carlos")
+                        pm.printText("--------------------------------")
+                        pm.printText("Corte clasico ....... 150.00")
+                        pm.printText("Barba ...............  80.00")
+                        pm.printText("--------------------------------")
+                        pm.printText("Subtotal ............ 230.00")
+                        if (o.showTax) {
+                            pm.printText("IVA ${b.taxRate}% ............ ${"%.2f".format(230.0 * b.taxRate / 100.0)}")
+                        }
+                        pm.bold(true)
+                        pm.printText("TOTAL ............... ${"%.2f".format(230.0 + if (o.showTax) 230.0 * b.taxRate / 100.0 else 0.0)}")
+                        pm.bold(false)
+                        pm.printText("--------------------------------")
+                        pm.printText("Metodo: Efectivo")
+                        if (o.footer.isNotBlank()) pm.printText(o.footer)
+                        pm.feed(2)
+                        pm.cut()
+                        message = "Ticket de prueba enviado (${o.paperWidthMm} mm)"
+                    }
                 },
                 modifier = Modifier.fillMaxWidth().height(48.dp)
-            ) { Text("Generar ticket de prueba") }
+            ) {
+                Icon(Icons.Default.Print, null)
+                Spacer(Modifier.width(8.dp))
+                Text("Imprimir ticket de prueba")
+            }
 
             OutlinedButton(
                 onClick = { navController.navigate(com.barberpro.app.ui.navigation.Screen.PrinterSettings.route) },
                 modifier = Modifier.fillMaxWidth().height(48.dp)
             ) { Text("Ir a impresoras Bluetooth") }
+
+            Spacer(Modifier.height(16.dp))
         }
     }
 }

@@ -109,14 +109,14 @@ fun SettingsScreen(navController: NavController) {
                 }
             }
 
-            Divider()
+            HorizontalDivider()
             OutlinedTextField(value = vm.name.value, onValueChange = { vm.name.value = it }, label = { Text("Nombre comercial") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(value = vm.address.value, onValueChange = { vm.address.value = it }, label = { Text("Dirección") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(value = vm.phone.value, onValueChange = { vm.phone.value = it }, label = { Text("Teléfono") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(value = vm.whatsapp.value, onValueChange = { vm.whatsapp.value = it }, label = { Text("WhatsApp") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(value = vm.email.value, onValueChange = { vm.email.value = it }, label = { Text("Correo") }, modifier = Modifier.fillMaxWidth())
 
-            Divider()
+            HorizontalDivider()
             Text("Operación", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             OutlinedTextField(value = vm.currency.value, onValueChange = { vm.currency.value = it }, label = { Text("Moneda") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(value = vm.taxRate.value, onValueChange = { vm.taxRate.value = it }, label = { Text("IVA %") }, modifier = Modifier.fillMaxWidth())

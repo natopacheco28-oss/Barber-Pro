@@ -51,8 +51,15 @@ val bottomNavItems = listOf(Screen.Home, Screen.Agenda, Screen.Clients, Screen.S
 @Composable
 fun BarberProNavHost() {
     val navController = rememberNavController()
+    val backStack by navController.currentBackStackEntryAsState()
+    val currentRoute = backStack?.destination?.route
+    // La barra inferior solo se muestra en los destinos de nivel superior.
+    val isTopLevel = currentRoute in bottomNavItems.map { it.route }
+
     Scaffold(
-        bottomBar = { BottomBar(navController) }
+        bottomBar = {
+            if (isTopLevel) BottomBar(navController)
+        }
     ) { padding ->
         NavHost(
             navController = navController,
