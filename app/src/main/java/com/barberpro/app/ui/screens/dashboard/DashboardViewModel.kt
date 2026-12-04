@@ -18,7 +18,8 @@ class DashboardViewModel(app: Application) : AndroidViewModel(app) {
     private val serviceRepo = ServiceRepository(container)
     private val businessRepo = BusinessRepository(container)
 
-    val businessName = businessRepo.get().map { it?.name ?: "Barber Pro" }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "Barber Pro")
+    val business = businessRepo.get().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    val businessName = business.map { it?.name ?: "Barber Pro" }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "Barber Pro")
     val today = DateUtils.today()
 
     val todayAppointments = apptRepo.getByDate(today).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -30,11 +31,5 @@ class DashboardViewModel(app: Application) : AndroidViewModel(app) {
     val finishedCount = apptRepo.finishedCountByDate(today).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
     val canceledCount = apptRepo.canceledCountByDate(today).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
-    init {
-        // ensure business row exists
-        viewModelScope.launch {
-            val b = businessRepo.get().firstOrNull()
-            if (b == null) businessRepo.upsert(com.barberpro.app.data.local.entities.BusinessEntity())
-        }
-    }
+    // Do not auto-create business; onboarding handles first setup.
 }

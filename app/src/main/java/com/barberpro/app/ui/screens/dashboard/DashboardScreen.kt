@@ -23,7 +23,14 @@ import com.barberpro.app.util.DateUtils
 @Composable
 fun DashboardScreen(navController: NavController) {
     val vm: DashboardViewModel = viewModel()
+    val business by vm.business.collectAsState()
     val businessName by vm.businessName.collectAsState()
+
+    LaunchedEffect(business) {
+        if (business == null) {
+            navController.navigate(Screen.InitialSetup.route) { popUpTo(0) { inclusive = true } }
+        }
+    }
     val todayAppointments by vm.todayAppointments.collectAsState()
     val pending by vm.pendingCount.collectAsState()
     val finished by vm.finishedCount.collectAsState()
