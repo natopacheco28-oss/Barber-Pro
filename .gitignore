@@ -1,0 +1,30 @@
+# Gradle
+.gradle/
+build/
+*/build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# IDE / Android Studio
+.idea/
+*.iml
+*.ipr
+*.iws
+local.properties
+captures/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Freebuff (local chat metadata)
+.freebuff/
+
+# Build outputs
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Keystores
+*.jks
+*.keystore
