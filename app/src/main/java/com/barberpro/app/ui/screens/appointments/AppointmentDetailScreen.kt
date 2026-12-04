@@ -23,6 +23,7 @@ fun AppointmentDetailScreen(navController: NavController, appointmentId: Long) {
     val context = navController.context
     val scope = rememberCoroutineScope()
     val businessName = remember { mutableStateOf("Barber Pro") }
+    var printMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         val container = (context.applicationContext as com.barberpro.app.BarberProApp).container
@@ -84,7 +85,42 @@ fun AppointmentDetailScreen(navController: NavController, appointmentId: Long) {
                 Text("Después de enviar en WhatsApp, marque como enviado desde Notificaciones.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     OutlinedButton(onClick = { navController.navigate(com.barberpro.app.ui.navigation.Screen.Payments.route) }, modifier = Modifier.weight(1f)) { Text("Registrar pago") }
-                    OutlinedButton(onClick = { /* print */ }, modifier = Modifier.weight(1f)) { Text("Imprimir") }
+                    OutlinedButton(onClick = {
+                        scope.launch {
+                            val printer = com.barberpro.app.printer.PrinterManager(context)
+                            val target = printer.lastPrinter()
+                            val ok = when {
+                                printer.isConnected -> true
+                                target != null -> printer.connect(target.address, target)
+                                else -> false
+                            }
+                            if (!ok) {
+                                printMessage = "Sin impresora conectada. Configúrala en Más › Impresoras."
+                                return@launch
+                            }
+                            printer.init(center = true)
+                            printer.bold(true)
+                            printer.printText(businessName.value)
+                            printer.bold(false)
+                            printer.printText("CITA #${a.id}")
+                            printer.printText("--------------------------------")
+                            printer.printText("Cliente: ${client?.fullName ?: "-"}")
+                            printer.printText("Servicios: $serviceNames")
+                            printer.printText("Fecha: ${a.date}")
+                            printer.printText("Hora: ${a.startTime} - ${a.endTime}")
+                            printer.printText("Estado: ${a.status}")
+                            printer.printText("--------------------------------")
+                            printer.bold(true)
+                            printer.printText("TOTAL: ${CurrencyFmt.format(a.price)}")
+                            printer.bold(false)
+                            printer.feed(2)
+                            printer.cut()
+                            printMessage = "Ticket enviado a la impresora"
+                        }
+                    }, modifier = Modifier.weight(1f)) { Text("Imprimir") }
+                }
+                printMessage?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                 }
             }
         }

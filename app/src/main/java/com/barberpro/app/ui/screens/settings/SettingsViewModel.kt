@@ -6,7 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.barberpro.app.data.local.entities.BusinessEntity
 import com.barberpro.app.data.repository.BusinessRepository
-import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 
 class SettingsViewModel(app: Application) : AndroidViewModel(app) {
@@ -33,28 +33,28 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch {
-            repo.get().collect { b ->
-                if (b != null) {
-                    name.value = b.name
-                    address.value = b.address
-                    phone.value = b.phone
-                    whatsapp.value = b.whatsapp
-                    email.value = b.email
-                    logoPath.value = b.logoPath
-                    currency.value = b.currency
-                    taxRate.value = b.taxRate.toString()
-                    defaultDuration.value = b.defaultAppointmentDuration.toString()
-                    bufferMinutes.value = b.bufferMinutes.toString()
-                    openTime.value = b.openTime
-                    closeTime.value = b.closeTime
-                    workingDays.value = b.workingDays
-                    loyaltyEnabled.value = b.loyaltyEnabled
-                } else {
-                    // Crea registro inicial si no existe
-                    repo.upsert(BusinessEntity())
-                }
-            }
+            // Carga única: un collect continuo sobrescribía las ediciones
+            // del usuario cada vez que la base emitía (p. ej. al elegir logo).
+            val b = repo.get().firstOrNull()
+            if (b != null) apply(b)
         }
+    }
+
+    private fun apply(b: BusinessEntity) {
+        name.value = b.name
+        address.value = b.address
+        phone.value = b.phone
+        whatsapp.value = b.whatsapp
+        email.value = b.email
+        logoPath.value = b.logoPath
+        currency.value = b.currency
+        taxRate.value = b.taxRate.toString()
+        defaultDuration.value = b.defaultAppointmentDuration.toString()
+        bufferMinutes.value = b.bufferMinutes.toString()
+        openTime.value = b.openTime
+        closeTime.value = b.closeTime
+        workingDays.value = b.workingDays
+        loyaltyEnabled.value = b.loyaltyEnabled
     }
 
     fun save() {
@@ -63,14 +63,14 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val existing = repo.get().firstOrNull()
                 val b = (existing ?: BusinessEntity()).copy(
-                    name = name.value.ifBlank { "Barber Pro" },
-                    address = address.value,
-                    phone = phone.value,
-                    whatsapp = whatsapp.value,
-                    email = email.value,
+                    name = name.value.trim().ifBlank { "Barber Pro" },
+                    address = address.value.trim(),
+                    phone = phone.value.trim(),
+                    whatsapp = whatsapp.value.trim(),
+                    email = email.value.trim(),
                     logoPath = logoPath.value,
-                    currency = currency.value.ifBlank { "MXN" },
-                    taxRate = taxRate.value.toDoubleOrNull() ?: 0.0,
+                    currency = currency.value.trim().ifBlank { "MXN" },
+                    taxRate = taxRate.value.replace(',', '.').toDoubleOrNull() ?: 0.0,
                     defaultAppointmentDuration = defaultDuration.value.toIntOrNull() ?: 30,
                     bufferMinutes = bufferMinutes.value.toIntOrNull() ?: 5,
                     openTime = openTime.value.ifBlank { "09:00" },
@@ -92,7 +92,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         logoPath.value = path
         viewModelScope.launch {
             try {
-                if (path != null) repo.updateLogo(path) else repo.updateLogo(null)
+                repo.updateLogo(path)
             } catch (_: Exception) { }
         }
     }
