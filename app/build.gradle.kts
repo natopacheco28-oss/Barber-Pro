@@ -21,6 +21,13 @@ android {
         }
     }
 
+    // Nombre del APK de salida: "Barber Pro V<version>.apk"
+    applicationVariants.all {
+        outputs.all {
+            (this as com.android.build.gradle.api.ApkVariantOutput).outputFileName = "Barber Pro V${versionName}.apk"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false

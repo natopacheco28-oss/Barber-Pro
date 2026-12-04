@@ -93,10 +93,10 @@ private fun StatCard(label: String, value: String, modifier: Modifier) {
 
 @Composable
 private fun QuickAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Button(onClick = onClick, modifier = modifier) {
+    Button(onClick = onClick, modifier = modifier.height(56.dp), shape = MaterialTheme.shapes.large) {
         Icon(icon, null)
-        Spacer(Modifier.width(4.dp))
-        Text(label)
+        Spacer(Modifier.width(6.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge)
     }
 }
 

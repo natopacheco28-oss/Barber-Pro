@@ -60,8 +60,8 @@ fun CardContainer(modifier: Modifier = Modifier, content: @Composable ColumnScop
     Card(
         modifier = modifier,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        shape = MaterialTheme.shapes.medium
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+        shape = MaterialTheme.shapes.large
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
     }
@@ -75,12 +75,17 @@ fun PrimaryButton(
     enabled: Boolean = true,
     icon: ImageVector? = null
 ) {
-    Button(onClick = onClick, modifier = modifier, enabled = enabled) {
+    Button(
+        onClick = onClick,
+        modifier = modifier.height(52.dp),
+        enabled = enabled,
+        shape = MaterialTheme.shapes.large
+    ) {
         if (icon != null) {
             Icon(icon, null)
             Spacer(Modifier.width(8.dp))
         }
-        Text(text)
+        Text(text, style = MaterialTheme.typography.labelLarge)
     }
 }
 
