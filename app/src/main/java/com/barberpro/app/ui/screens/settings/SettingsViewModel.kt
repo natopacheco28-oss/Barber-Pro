@@ -22,7 +22,6 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val currency = mutableStateOf("MXN")
     val taxRate = mutableStateOf("0")
     val defaultDuration = mutableStateOf("30")
-    val bufferMinutes = mutableStateOf("5")
     val openTime = mutableStateOf("09:00")
     val closeTime = mutableStateOf("20:00")
     val workingDays = mutableStateOf("1,2,3,4,5,6")
@@ -50,7 +49,6 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         currency.value = b.currency
         taxRate.value = b.taxRate.toString()
         defaultDuration.value = b.defaultAppointmentDuration.toString()
-        bufferMinutes.value = b.bufferMinutes.toString()
         openTime.value = b.openTime
         closeTime.value = b.closeTime
         workingDays.value = b.workingDays
@@ -72,7 +70,6 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                     currency = currency.value.trim().ifBlank { "MXN" },
                     taxRate = taxRate.value.replace(',', '.').toDoubleOrNull() ?: 0.0,
                     defaultAppointmentDuration = defaultDuration.value.toIntOrNull() ?: 30,
-                    bufferMinutes = bufferMinutes.value.toIntOrNull() ?: 5,
                     openTime = openTime.value.ifBlank { "09:00" },
                     closeTime = closeTime.value.ifBlank { "20:00" },
                     workingDays = workingDays.value.ifBlank { "1,2,3,4,5,6" },

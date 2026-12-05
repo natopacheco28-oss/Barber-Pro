@@ -275,8 +275,15 @@ class PrinterManager(private val context: Context) {
     suspend fun doubleSize(on: Boolean): Boolean =
         printBytes(byteArrayOf(0x1D, 0x21, if (on) 0x11 else 0x00))
 
+    /** ESC/POS: alineación de texto (0=izq, 1=centro, 2=der). */
+    private fun alignBytes(center: Boolean): ByteArray =
+        byteArrayOf(0x1B, 0x61, if (center) 0x01 else 0x00)
+
     /**
      * Imprime un logo como imagen raster ESC/POS (comando GS v 0).
+     * Centra el logo con el comando de alineación y restaura la
+     * alineación izquierda al terminar, para que el texto siguiente
+     * salga igual que en la vista previa.
      * @param widthDots ancho máximo en puntos: 384 (58 mm) o 576 (80 mm).
      */
     suspend fun printLogo(bitmap: Bitmap, widthDots: Int): Boolean = withContext(Dispatchers.IO) {
@@ -309,9 +316,13 @@ class PrinterManager(private val context: Context) {
                 (bytesPerRow and 0xFF).toByte(), ((bytesPerRow shr 8) and 0xFF).toByte(),
                 (h and 0xFF).toByte(), ((h shr 8) and 0xFF).toByte()
             )
+            // 1) Centrar antes del logo
+            o.write(alignBytes(center = true))
             o.write(header)
             o.write(raster)
             o.write(byteArrayOf(0x0A))
+            // 2) Restaurar alineación izquierda para el texto siguiente
+            o.write(alignBytes(center = false))
             o.flush()
             true
         } catch (e: Exception) {
@@ -319,12 +330,21 @@ class PrinterManager(private val context: Context) {
         }
     }
 
+    /**
+     * Ajusta el bitmap al ancho imprimible sin recortarlo.
+     * Si es más ancho que el papel se escala; si es más alto que el
+     * ancho (cuadrado/logo grande) también se limita para que no
+     * ocupe páginas enteras ni salga del papel.
+     */
     private fun scaleForPrint(src: Bitmap, maxWidth: Int): Bitmap {
         val w = src.width
         val h = src.height
-        if (w in 1..maxWidth && h > 0) return src
         if (w <= 0 || h <= 0) return src
-        val nh = (h.toLong() * maxWidth / w).toInt().coerceAtLeast(1)
-        return Bitmap.createScaledBitmap(src, maxWidth, nh, true)
+        val maxH = maxWidth // límite cuadrado razonable
+        val scale = minOf(maxWidth.toFloat() / w, maxH.toFloat() / h, 1f)
+        if (scale >= 0.999f && w <= maxWidth) return src
+        val nw = (w * scale).toInt().coerceAtLeast(1)
+        val nh = (h * scale).toInt().coerceAtLeast(1)
+        return Bitmap.createScaledBitmap(src, nw, nh, true)
     }
 }

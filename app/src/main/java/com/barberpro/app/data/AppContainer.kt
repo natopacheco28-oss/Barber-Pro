@@ -9,7 +9,9 @@ class AppContainer(context: Context) {
         context.applicationContext,
         BarberProDatabase::class.java,
         "barberpro.db"
-    ).fallbackToDestructiveMigration().build()
+    )
+        .addMigrations(BarberProDatabase.MIGRATION_1_2)
+        .build()
 
     val businessDao = database.businessDao()
     val clientDao = database.clientDao()
@@ -25,4 +27,5 @@ class AppContainer(context: Context) {
     val whatsAppLogDao = database.whatsAppLogDao()
     val blockedTimeDao = database.blockedTimeDao()
     val holidayDao = database.holidayDao()
+    val notificationDao = database.notificationDao()
 }

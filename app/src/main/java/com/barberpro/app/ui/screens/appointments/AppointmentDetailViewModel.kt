@@ -11,8 +11,11 @@ import com.barberpro.app.data.local.entities.ClientEntity
 import com.barberpro.app.data.local.entities.ServiceEntity
 import com.barberpro.app.data.repository.AppointmentRepository
 import com.barberpro.app.data.repository.ClientRepository
+import com.barberpro.app.data.repository.LoyaltyRepository
 import com.barberpro.app.data.repository.ServiceRepository
-import com.barberpro.app.util.DateUtils
+import com.barberpro.app.util.NotificationHelper
+import com.barberpro.app.util.NotificationPrefs
+import com.barberpro.app.util.ReminderScheduler
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
@@ -21,6 +24,8 @@ class AppointmentDetailViewModel(app: Application, val appointmentId: Long) : An
     private val apptRepo = AppointmentRepository(container)
     private val clientRepo = ClientRepository(container)
     private val serviceRepo = ServiceRepository(container)
+    private val loyaltyRepo = LoyaltyRepository(container)
+    private val context: Context get() = getApplication<Application>()
 
     private val _appointment = MutableStateFlow<AppointmentEntity?>(null)
     val appointment: StateFlow<AppointmentEntity?> = _appointment
@@ -45,19 +50,88 @@ class AppointmentDetailViewModel(app: Application, val appointmentId: Long) : An
 
     fun setStatus(status: String) {
         viewModelScope.launch {
-            _appointment.value?.let { a ->
-                val updated = a.copy(status = status, updatedAt = System.currentTimeMillis())
-                apptRepo.update(updated)
-                _appointment.value = updated
+            val current = _appointment.value ?: return@launch
+            if (current.status == status) return@launch
+            val previous = current.status
+            val updated = current.copy(status = status, updatedAt = System.currentTimeMillis())
+            apptRepo.update(updated)
+            _appointment.value = updated
+
+            val clientName = _client.value?.fullName ?: "Cliente"
+            when (status) {
+                "CANCELED" -> {
+                    // Cancelar recordatorios pendientes + avisar.
+                    ReminderScheduler.cancel(context, current.id)
+                    NotificationHelper.showInfo(
+                        context, "Cita cancelada",
+                        "$clientName · ${current.date} ${current.startTime}",
+                        appointmentId = current.id, type = "APPOINTMENT"
+                    )
+                }
+                "FINISHED" -> {
+                    // Puntos de fidelidad: solo en la transición real a FINISHED
+                    // (evita duplicar si se pulsa dos veces).
+                    if (previous != "FINISHED") awardLoyaltyPoints(updated)
+                    NotificationHelper.showInfo(
+                        context, "Cita finalizada",
+                        "$clientName · ${current.date} ${current.startTime}",
+                        appointmentId = current.id, type = "APPOINTMENT"
+                    )
+                }
+                else -> {
+                    // Reprogramar recordatorio con la configuración vigente.
+                    val settings = NotificationPrefs.settings(context).first()
+                    if (settings.enabled && status != "CANCELED") {
+                        ReminderScheduler.schedule(
+                            context, updated.id, clientName,
+                            _services.value.joinToString(", ") { it.name },
+                            updated.date, updated.startTime, settings.minutesBefore
+                        )
+                    }
+                    NotificationHelper.log(
+                        context, "APPOINTMENT",
+                        "Cita actualizada: $status",
+                        "$clientName · ${updated.date} ${updated.startTime}",
+                        appointmentId = updated.id
+                    )
+                }
             }
         }
     }
 
-    fun cancel() = setStatus("CANCELED")
-    fun confirm() = setStatus("CONFIRMED")
-    fun start() = setStatus("IN_PROGRESS")
-    fun finish() = setStatus("FINISHED")
-    fun noShow() = setStatus("NO_SHOW")
+    /** Suma puntos por visita/gasto según la regla activa de fidelidad. */
+    private suspend fun awardLoyaltyPoints(a: AppointmentEntity) {
+        try {
+            val business = com.barberpro.app.data.repository.BusinessRepository(container).get().firstOrNull()
+            if (business?.loyaltyEnabled != true) return
+            val rule = loyaltyRepo.getActiveRule().firstOrNull() ?: return
+            val client = clientRepo.getById(a.clientId) ?: return
+            val spent = a.price - a.discount
+            val earned = rule.pointsPerVisit + (spent * rule.pointsPerPeso).toInt()
+            if (earned <= 0 && rule.pointsPerVisit <= 0) return
+            clientRepo.update(
+                client.copy(
+                    visits = client.visits + 1,
+                    totalSpent = client.totalSpent + spent,
+                    points = client.points + earned
+                )
+            )
+            if (earned > 0) {
+                NotificationHelper.log(
+                    context, "SYSTEM",
+                    "+$earned puntos para ${client.fullName}",
+                    "Programa de fidelidad",
+                    appointmentId = a.id, clientId = client.id
+                )
+            }
+        } catch (_: Exception) { }
+    }
+
+    fun cancel() { viewModelScope.launch { setStatus("CANCELED") } }
+    fun confirm() { viewModelScope.launch { setStatus("CONFIRMED") } }
+    fun start() { viewModelScope.launch { setStatus("IN_PROGRESS") } }
+    fun finish() { viewModelScope.launch { setStatus("FINISHED") } }
+    fun noShow() { viewModelScope.launch { setStatus("NO_SHOW") } }
 }
 
 class AppointmentDetailViewModelFactory(private val appointmentId: Long, private val context: Context) : ViewModelProvider.Factory {

@@ -2,6 +2,8 @@ package com.barberpro.app.data.local.database
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.barberpro.app.data.local.dao.*
 import com.barberpro.app.data.local.entities.*
 
@@ -20,9 +22,10 @@ import com.barberpro.app.data.local.entities.*
         ClientRewardEntity::class,
         WhatsAppLogEntity::class,
         BlockedTimeEntity::class,
-        HolidayEntity::class
+        HolidayEntity::class,
+        NotificationEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class BarberProDatabase : RoomDatabase() {
@@ -40,4 +43,24 @@ abstract class BarberProDatabase : RoomDatabase() {
     abstract fun whatsAppLogDao(): WhatsAppLogDao
     abstract fun blockedTimeDao(): BlockedTimeDao
     abstract fun holidayDao(): HolidayDao
+    abstract fun notificationDao(): NotificationDao
+
+    companion object {
+        /** v1 → v2: agrega la tabla de historial de notificaciones. Sin migraciones destructivas. */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `notifications` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`type` TEXT NOT NULL, " +
+                        "`title` TEXT NOT NULL, " +
+                        "`body` TEXT NOT NULL, " +
+                        "`appointmentId` INTEGER, " +
+                        "`clientId` INTEGER, " +
+                        "`createdAt` INTEGER NOT NULL, " +
+                        "`read` INTEGER NOT NULL)"
+                )
+            }
+        }
+    }
 }

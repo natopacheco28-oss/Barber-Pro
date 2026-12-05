@@ -95,16 +95,18 @@ fun TicketCustomizationScreen(navController: NavController) {
             Card(Modifier.fillMaxWidth()) {
                 Column(
                     Modifier.padding(12.dp).fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
+                    // Logo centrado (igual que en la impresión ESC/POS)
                     if (o.showLogo && logoBitmap != null) {
-                        Image(
-                            bitmap = logoBitmap.asImageBitmap(),
-                            contentDescription = "Logo del negocio",
-                            modifier = Modifier.size(72.dp).clip(CircleShape),
-                            contentScale = ContentScale.Crop
-                        )
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            Image(
+                                bitmap = logoBitmap.asImageBitmap(),
+                                contentDescription = "Logo del negocio",
+                                modifier = Modifier.size(72.dp).clip(CircleShape),
+                                contentScale = ContentScale.Crop
+                            )
+                        }
                     }
                     Text(b.name.ifBlank { "Barber Pro" }, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
                     if (b.address.isNotBlank()) Text(b.address, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
@@ -235,7 +237,8 @@ fun TicketCustomizationScreen(navController: NavController) {
                             return@launch
                         }
                         val widthDots = if (o.paperWidthMm == 58) 384 else 576
-                        pm.init(center = true)
+                        // Texto a la izquierda; printLogo centra el logo y restaura la alineación.
+                        pm.init(center = false)
                         if (o.showLogo && logoBitmap != null) {
                             pm.printLogo(logoBitmap, widthDots)
                         }

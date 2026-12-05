@@ -9,9 +9,13 @@ import com.barberpro.app.data.local.entities.ClientEntity
 import com.barberpro.app.data.local.entities.ServiceEntity
 import com.barberpro.app.data.repository.AppointmentRepository
 import com.barberpro.app.data.repository.BarberRepository
+import com.barberpro.app.data.repository.BusinessRepository
 import com.barberpro.app.data.repository.ClientRepository
 import com.barberpro.app.data.repository.ServiceRepository
 import com.barberpro.app.util.DateUtils
+import com.barberpro.app.util.NotificationHelper
+import com.barberpro.app.util.NotificationPrefs
+import com.barberpro.app.util.ReminderScheduler
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
@@ -21,6 +25,7 @@ class NewAppointmentViewModel(app: Application) : AndroidViewModel(app) {
     private val clientRepo = ClientRepository(container)
     private val serviceRepo = ServiceRepository(container)
     private val barberRepo = BarberRepository(container)
+    private val businessRepo = BusinessRepository(container)
 
     val clients = MutableStateFlow<List<ClientEntity>>(emptyList())
     val services = MutableStateFlow<List<ServiceEntity>>(emptyList())
@@ -33,41 +38,93 @@ class NewAppointmentViewModel(app: Application) : AndroidViewModel(app) {
     val startTime = mutableStateOf("09:00")
     val observations = mutableStateOf("")
     val discount = mutableStateOf("0")
+    val error = mutableStateOf<String?>(null)
+
+    /** Duración predeterminada de Ajustes (respaldo cuando un servicio no define duración válida). */
+    private var defaultDuration: Int = 30
 
     init {
+        // Cargas INDEPENDIENTES: antes se ejecutaban en secuencia dentro de una
+        // sola corrutina y los dos últimos listados nunca se cargaban.
+        viewModelScope.launch { clientRepo.getAll().collect { clients.value = it } }
+        viewModelScope.launch { serviceRepo.getActive().collect { services.value = it } }
+        viewModelScope.launch { barberRepo.getActive().collect { barbers.value = it } }
         viewModelScope.launch {
-            clientRepo.getAll().collect { clients.value = it }
-            serviceRepo.getActive().collect { services.value = it }
-            barberRepo.getActive().collect { barbers.value = it }
+            businessRepo.get().firstOrNull()?.let { defaultDuration = it.defaultAppointmentDuration }
         }
     }
 
     val totalPrice: Double
         get() = services.value.filter { it.id in selectedServiceIds.value }.sumOf { it.price }
 
+    /**
+     * Duración = suma de las duraciones de los servicios seleccionados.
+     * Si un servicio no tiene duración válida (<=0) se usa la duración
+     * predeterminada de Ajustes. No se agrega ningún buffer.
+     */
     val totalDuration: Int
-        get() = services.value.filter { it.id in selectedServiceIds.value }.sumOf { it.durationMinutes }
+        get() {
+            val selected = services.value.filter { it.id in selectedServiceIds.value }
+            if (selected.isEmpty()) return 0
+            return selected.sumOf { s ->
+                if (s.durationMinutes > 0) s.durationMinutes else defaultDuration
+            }
+        }
 
     suspend fun save(): Boolean {
-        val cid = selectedClientId.value ?: return false
-        val bid = selectedBarberId.value ?: return false
-        if (selectedServiceIds.value.isEmpty()) return false
+        val cid = selectedClientId.value ?: run { error.value = "Selecciona un cliente"; return false }
+        val bid = selectedBarberId.value ?: run { error.value = "Selecciona un barbero"; return false }
+        if (selectedServiceIds.value.isEmpty()) {
+            error.value = "Selecciona al menos un servicio"
+            return false
+        }
+        val duration = totalDuration
+        if (duration <= 0) {
+            error.value = "La duración de la cita debe ser mayor a 0"
+            return false
+        }
         val ids = selectedServiceIds.value.joinToString(",")
-        val endTime = DateUtils.addMinutes(startTime.value, totalDuration)
+        val endTime = DateUtils.addMinutes(startTime.value, duration)
         val conflicts = apptRepo.findConflicts(bid, date.value, startTime.value, endTime)
-        if (conflicts.isNotEmpty()) return false
-        apptRepo.insert(AppointmentEntity(
-            clientId = cid,
-            barberId = bid,
-            serviceIds = ids,
-            date = date.value,
-            startTime = startTime.value,
-            endTime = endTime,
-            durationMinutes = totalDuration,
-            price = totalPrice,
-            discount = discount.value.toDoubleOrNull() ?: 0.0,
-            observations = observations.value
-        ))
+        if (conflicts.isNotEmpty()) {
+            error.value = "El barbero ya tiene una cita en ese horario"
+            return false
+        }
+        val newId = apptRepo.insert(
+            AppointmentEntity(
+                clientId = cid,
+                barberId = bid,
+                serviceIds = ids,
+                date = date.value,
+                startTime = startTime.value,
+                endTime = endTime,
+                durationMinutes = duration,
+                price = totalPrice,
+                discount = discount.value.toDoubleOrNull() ?: 0.0,
+                observations = observations.value
+            )
+        )
+
+        // Notificación de cita nueva + recordatorio programado.
+        val context = getApplication<Application>()
+        val clientName = clients.value.firstOrNull { it.id == cid }?.fullName ?: "Cliente"
+        val serviceNames = services.value.filter { it.id in selectedServiceIds.value }
+            .joinToString(", ") { it.name }
+        NotificationHelper.showInfo(
+            context,
+            "Cita registrada",
+            "$clientName · ${date.value} ${startTime.value}",
+            appointmentId = newId,
+            type = "APPOINTMENT"
+        )
+        val settings = NotificationPrefs.settings(context).first()
+        if (settings.enabled) {
+            ReminderScheduler.schedule(
+                context, newId, clientName, serviceNames,
+                date.value, startTime.value, settings.minutesBefore
+            )
+        }
+        error.value = null
         return true
     }
 }

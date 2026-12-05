@@ -120,8 +120,13 @@ fun SettingsScreen(navController: NavController) {
             Text("Operación", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             OutlinedTextField(value = vm.currency.value, onValueChange = { vm.currency.value = it }, label = { Text("Moneda") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(value = vm.taxRate.value, onValueChange = { vm.taxRate.value = it }, label = { Text("IVA %") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = vm.defaultDuration.value, onValueChange = { vm.defaultDuration.value = it }, label = { Text("Duración cita (min)") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = vm.bufferMinutes.value, onValueChange = { vm.bufferMinutes.value = it }, label = { Text("Buffer entre citas (min)") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(
+                value = vm.defaultDuration.value,
+                onValueChange = { vm.defaultDuration.value = it },
+                label = { Text("Duración predeterminada (min)") },
+                supportingText = { Text("Se usa cuando un servicio no define duración. La cita dura la suma de sus servicios; no se agrega tiempo extra.") },
+                modifier = Modifier.fillMaxWidth()
+            )
             OutlinedTextField(value = vm.openTime.value, onValueChange = { vm.openTime.value = it }, label = { Text("Hora apertura (HH:mm)") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(value = vm.closeTime.value, onValueChange = { vm.closeTime.value = it }, label = { Text("Hora cierre (HH:mm)") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(value = vm.workingDays.value, onValueChange = { vm.workingDays.value = it }, label = { Text("Días laborables (1=Lun..7=Dom)") }, modifier = Modifier.fillMaxWidth())

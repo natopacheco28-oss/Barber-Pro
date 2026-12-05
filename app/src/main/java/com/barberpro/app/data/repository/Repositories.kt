@@ -52,6 +52,15 @@ class AppointmentRepository(private val c: AppContainer) {
     fun finishedCountByDate(date: String) = c.appointmentDao.finishedCountByDate(date)
     fun canceledCountByDate(date: String) = c.appointmentDao.canceledCountByDate(date)
     fun pendingCountByDate(date: String) = c.appointmentDao.pendingCountByDate(date)
+    fun confirmedCountByDate(date: String) = c.appointmentDao.confirmedCountByDate(date)
+    fun getByDateRange(from: String, to: String) = c.appointmentDao.getByDateRange(from, to)
+}
+
+class NotificationRepository(private val c: AppContainer) {
+    fun getAll() = c.notificationDao.getAll()
+    fun unreadCount() = c.notificationDao.unreadCount()
+    suspend fun markRead(id: Long) = c.notificationDao.markRead(id)
+    suspend fun markAllRead() = c.notificationDao.markAllRead()
 }
 
 class SaleRepository(private val c: AppContainer) {
@@ -92,6 +101,7 @@ class WhatsAppRepository(private val c: AppContainer) {
     fun getLogs() = c.whatsAppLogDao.getAll()
     suspend fun insert(log: WhatsAppLogEntity): Long = c.whatsAppLogDao.insert(log)
     suspend fun update(log: WhatsAppLogEntity) = c.whatsAppLogDao.update(log)
+    suspend fun markSent(id: Long) = c.whatsAppLogDao.markSent(id, System.currentTimeMillis())
 }
 
 class BlockedTimeRepository(private val c: AppContainer) {
