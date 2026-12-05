@@ -214,9 +214,10 @@ fun HorizontalBarChart(
                 }
                 Spacer(Modifier.height(4.dp))
                 Box(Modifier.fillMaxWidth().height(height * 0.4f)) {
+                    val trackColor = MaterialTheme.colorScheme.surfaceVariant
                     Canvas(Modifier.fillMaxSize()) {
                         drawRoundRect(
-                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            color = trackColor,
                             cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f, size.height / 2f)
                         )
                         val w = (v / maxV).toFloat() * size.width

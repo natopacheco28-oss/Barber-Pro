@@ -29,16 +29,18 @@ class BootReceiver : BroadcastReceiver() {
             try {
                 val settings = NotificationPrefs.settings(context).first()
                 if (settings.enabled) {
-                    val upcoming = app.container.appointmentDao()
+                    val upcoming = app.container.appointmentDao
                         .getUpcoming(DateUtils.today()).first()
-                    upcoming.filter { it.status != "CANCELED" }.forEach { a ->
-                        val clientName = app.container.clientDao().getById(a.clientId)?.fullName ?: ""
-                        val serviceNames = a.serviceIds.split(",")
-                            .mapNotNull { id -> id.trim().toLongOrNull() }
-                            .mapNotNull { id -> app.container.serviceDao().getById(id) }
-                            .joinToString(", ") { it.name }
+                    for (a in upcoming) {
+                        if (a.status == "CANCELED") continue
+                        val clientName = app.container.clientDao.getById(a.clientId)?.fullName ?: ""
+                        val ids = a.serviceIds.split(",").mapNotNull { it.trim().toLongOrNull() }
+                        val names = ArrayList<String>()
+                        for (id in ids) {
+                            app.container.serviceDao.getById(id)?.let { names.add(it.name) }
+                        }
                         ReminderScheduler.schedule(
-                            context, a.id, clientName, serviceNames,
+                            context, a.id, clientName, names.joinToString(", "),
                             a.date, a.startTime, settings.minutesBefore
                         )
                     }

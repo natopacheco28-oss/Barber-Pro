@@ -32,7 +32,7 @@ object NotificationHelper {
         val app = context.applicationContext as? BarberProApp ?: return
         scope.launch {
             try {
-                app.container.notificationDao().insert(
+                app.container.notificationDao.insert(
                     NotificationEntity(
                         type = type,
                         title = title,
@@ -42,7 +42,7 @@ object NotificationHelper {
                     )
                 )
                 // Conserva solo los últimos 200 registros.
-                app.container.notificationDao().pruneOlderThan(
+                app.container.notificationDao.pruneOlderThan(
                     System.currentTimeMillis() - 60L * 24 * 60 * 60 * 1000
                 )
             } catch (_: Exception) { }
