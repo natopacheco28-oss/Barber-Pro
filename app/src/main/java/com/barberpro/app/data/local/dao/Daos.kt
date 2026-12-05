@@ -90,6 +90,9 @@ interface AppointmentDao {
     @Query("SELECT * FROM appointments WHERE date = :date ORDER BY startTime ASC")
     fun getByDate(date: String): Flow<List<AppointmentEntity>>
 
+    @Query("SELECT * FROM appointments WHERE date BETWEEN :from AND :to ORDER BY date ASC, startTime ASC")
+    fun getByDateRange(from: String, to: String): Flow<List<AppointmentEntity>>
+
     @Query("SELECT * FROM appointments WHERE id = :id")
     suspend fun getById(id: Long): AppointmentEntity?
 
@@ -113,6 +116,9 @@ interface AppointmentDao {
 
     @Query("SELECT COUNT(*) FROM appointments WHERE status = 'PENDING' AND date = :date")
     fun pendingCountByDate(date: String): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM appointments WHERE status = 'CONFIRMED' AND date = :date")
+    fun confirmedCountByDate(date: String): Flow<Int>
 
     @Insert
     suspend fun insert(appt: AppointmentEntity): Long
@@ -230,6 +236,9 @@ interface WhatsAppLogDao {
 
     @Update
     suspend fun update(log: WhatsAppLogEntity)
+
+    @Query("UPDATE whatsapp_logs SET status = 'SENT', confirmedAt = :at WHERE id = :id")
+    suspend fun markSent(id: Long, at: Long)
 }
 
 @Dao
@@ -254,4 +263,25 @@ interface HolidayDao {
 
     @Delete
     suspend fun delete(h: HolidayEntity)
+}
+
+@Dao
+interface NotificationDao {
+    @Query("SELECT * FROM notifications ORDER BY createdAt DESC")
+    fun getAll(): Flow<List<NotificationEntity>>
+
+    @Query("SELECT COUNT(*) FROM notifications WHERE read = 0")
+    fun unreadCount(): Flow<Int>
+
+    @Insert
+    suspend fun insert(n: NotificationEntity): Long
+
+    @Query("UPDATE notifications SET read = 1 WHERE id = :id")
+    suspend fun markRead(id: Long)
+
+    @Query("UPDATE notifications SET read = 1")
+    suspend fun markAllRead()
+
+    @Query("DELETE FROM notifications WHERE createdAt < :cutoff")
+    suspend fun pruneOlderThan(cutoff: Long)
 }

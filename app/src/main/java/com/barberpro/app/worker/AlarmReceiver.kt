@@ -11,6 +11,9 @@ class AlarmReceiver : BroadcastReceiver() {
         val clientName = intent.getStringExtra("clientName") ?: ""
         val service = intent.getStringExtra("service") ?: ""
         val time = intent.getStringExtra("time") ?: ""
-        NotificationHelper.showAppointmentReminder(context, appointmentId, clientName, service, time)
+        val date = intent.getStringExtra("date") ?: ""
+        NotificationHelper.showAppointmentReminder(
+            context, appointmentId, clientName, service, time, date
+        )
     }
 }

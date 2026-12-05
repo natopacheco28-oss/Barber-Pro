@@ -2,32 +2,54 @@ package com.barberpro.app.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Premium barber palette (light)
-val BpBackground = Color(0xFFF5F3EF)
-val BpSurface = Color(0xFFFFFFFF)
-val BpSurfaceVariant = Color(0xFFEEEAE3)
-val BpOnBackground = Color(0xFF1C1A17)
-val BpOnSurface = Color(0xFF1C1A17)
-val BpOnSurfaceVariant = Color(0xFF6B655C)
-val BpPrimary = Color(0xFF1C1A17) // carbon
-val BpOnPrimary = Color(0xFFFFFFFF)
-val BpPrimaryContainer = Color(0xFFE6E1D8)
-val BpOnPrimaryContainer = Color(0xFF1C1A17)
-val BpSecondary = Color(0xFFC8A24A) // gold
-val BpOnSecondary = Color(0xFF1C1A17)
-val BpSecondaryContainer = Color(0xFFF4ECD9)
-val BpOnSecondaryContainer = Color(0xFF3A2E12)
-val BpTertiary = Color(0xFF8B3A2B) // brick accent
-val BpOnTertiary = Color(0xFFFFFFFF)
-val BpError = Color(0xFFB3261E)
-val BpOnError = Color(0xFFFFFFFF)
-val BpOutline = Color(0xFFD8D2C8)
-val BpOutlineVariant = Color(0xFFE6E1D8)
+// ── Paleta premium BARBER PRO ─────────────────────────────────────
+val BpGraphite = Color(0xFF20232B)        // grafito oscuro
+val BpDeepBlue = Color(0xFF263A5B)        // azul profundo
+val BpElectricBlue = Color(0xFF4778E8)    // azul eléctrico / acento
+val BpTurquoise = Color(0xFF24B8A6)       // turquesa
+val BpGold = Color(0xFFD6A84B)            // dorado elegante
+val BpLightBg = Color(0xFFF4F6FA)         // fondo claro
+val BpWhite = Color(0xFFFFFFFF)           // superficies
+val BpSuccess = Color(0xFF20A675)         // verde de éxito
+val BpWarning = Color(0xFFF0A33B)         // naranja de advertencia
+val BpErrorRed = Color(0xFFDF5B63)        // rojo de error
+val BpTextPrimary = Color(0xFF202534)     // texto principal
+val BpTextSecondary = Color(0xFF788195)   // texto secundario
 
-// Status colors
-val StatusConfirmed = Color(0xFF2E7D32)
-val StatusPending = Color(0xFFC8A24A)
-val StatusInProgress = Color(0xFF1565C0)
-val StatusFinished = Color(0xFF6B655C)
-val StatusCanceled = Color(0xFFB3261E)
-val StatusNoShow = Color(0xFF7B1FA2)
+// ── Mapeo Material 3 ──────────────────────────────────────────────
+val BpBackground = BpLightBg
+val BpSurface = BpWhite
+val BpSurfaceVariant = Color(0xFFEDF1F8)
+val BpOnBackground = BpTextPrimary
+val BpOnSurface = BpTextPrimary
+val BpOnSurfaceVariant = BpTextSecondary
+val BpPrimary = BpElectricBlue
+val BpOnPrimary = BpWhite
+val BpPrimaryContainer = Color(0xFFDCE7FC)
+val BpOnPrimaryContainer = BpDeepBlue
+val BpSecondary = BpTurquoise
+val BpOnSecondary = BpWhite
+val BpSecondaryContainer = Color(0xFFD3F4EF)
+val BpOnSecondaryContainer = Color(0xFF0E5B52)
+val BpTertiary = BpGold
+val BpOnTertiary = BpGraphite
+val BpTertiaryContainer = Color(0xFFF8ECD3)
+val BpOnTertiaryContainer = Color(0xFF5B4315)
+val BpError = BpErrorRed
+val BpOnError = BpWhite
+val BpOutline = Color(0xFFD5DBE6)
+val BpOutlineVariant = Color(0xFFE8ECF3)
+
+// ── Estados de cita ───────────────────────────────────────────────
+val StatusConfirmed = BpSuccess
+val StatusPending = BpWarning
+val StatusInProgress = BpElectricBlue
+val StatusFinished = BpTextSecondary
+val StatusCanceled = BpErrorRed
+val StatusNoShow = Color(0xFF8B5CF6)
+
+// ── Acentos de gráficas ───────────────────────────────────────────
+val ChartColors = listOf(
+    BpElectricBlue, BpTurquoise, BpGold, BpSuccess,
+    BpWarning, BpDeepBlue, StatusNoShow, BpErrorRed
+)

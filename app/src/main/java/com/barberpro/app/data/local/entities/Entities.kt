@@ -196,3 +196,16 @@ data class HolidayEntity(
     val date: String,
     val name: String = ""
 )
+
+/** Historial del centro de notificaciones. */
+@Entity(tableName = "notifications")
+data class NotificationEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val type: String, // APPOINTMENT, REMINDER, WHATSAPP, SYSTEM
+    val title: String,
+    val body: String = "",
+    val appointmentId: Long? = null,
+    val clientId: Long? = null,
+    val createdAt: Long = System.currentTimeMillis(),
+    val read: Boolean = false
+)

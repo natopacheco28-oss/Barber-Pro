@@ -55,15 +55,32 @@ fun ClientsScreen(navController: NavController) {
 
 @Composable
 private fun ClientRow(client: ClientEntity, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(16.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Icon(Icons.Default.Person, null, tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(12.dp))
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
+        Row(Modifier.padding(14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            com.barberpro.app.ui.components.InitialsAvatar(client.fullName)
             Column(Modifier.weight(1f)) {
-                Text(client.fullName, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                Text(client.phone, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(client.fullName, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1)
+                Text(
+                    client.phone.ifBlank { "Sin teléfono" },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            Text("${client.visits} visitas", style = MaterialTheme.typography.bodySmall)
+            Column(horizontalAlignment = androidx.compose.ui.Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("${client.visits} visitas", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (client.points > 0) {
+                    Surface(shape = MaterialTheme.shapes.small, color = com.barberpro.app.ui.theme.BpGold.copy(alpha = 0.16f)) {
+                        Text(
+                            "${client.points} pts",
+                            Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                            color = com.barberpro.app.ui.theme.BpGold
+                        )
+                    }
+                }
+            }
+            Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

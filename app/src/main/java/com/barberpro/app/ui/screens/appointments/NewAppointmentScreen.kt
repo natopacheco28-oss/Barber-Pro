@@ -69,8 +69,48 @@ fun NewAppointmentScreen(navController: NavController) {
             OutlinedTextField(value = vm.date.value, onValueChange = { vm.date.value = it }, label = { Text("Fecha (yyyy-MM-dd)") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(value = vm.startTime.value, onValueChange = { vm.startTime.value = it }, label = { Text("Hora (HH:mm)") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(value = vm.observations.value, onValueChange = { vm.observations.value = it }, label = { Text("Observaciones") }, modifier = Modifier.fillMaxWidth())
-            Text("Total: ${CurrencyFmt.format(vm.totalPrice)}  Duración: ${vm.totalDuration} min", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-            Button(onClick = { scope.launch { if (vm.save()) navController.popBackStack() else { /* conflict */ } } }, modifier = Modifier.fillMaxWidth()) { Text("Guardar cita") }
+
+            // Resumen de precio y duración con explicación
+            Card(
+                Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Total", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                        Text(CurrencyFmt.format(vm.totalPrice), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Duración", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                        Text("${vm.totalDuration} min", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    }
+                    Text(
+                        "La duración es la suma de los servicios seleccionados. Sin tiempo extra entre citas.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            vm.error.value?.let { msg ->
+                Surface(
+                    Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.errorContainer
+                ) {
+                    Text(
+                        msg,
+                        Modifier.padding(12.dp),
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
+
+            Button(onClick = { scope.launch { if (vm.save()) navController.popBackStack() } }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                Text("Guardar cita")
+            }
+            Spacer(Modifier.height(24.dp))
         }
     }
 }
