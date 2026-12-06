@@ -20,6 +20,7 @@ import com.barberpro.app.ui.components.PrimaryButton
 import com.barberpro.app.ui.components.SectionHeader
 import com.barberpro.app.ui.components.TopBar
 import com.barberpro.app.util.CurrencyFmt
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -286,10 +287,25 @@ private suspend fun printReceipt(context: android.content.Context, r: QuickAtten
     val pm = com.barberpro.app.printer.PrinterManager(context)
     val target = pm.lastPrinter()
     if (target == null || !pm.connect(target.address, target)) return
+    val business = try {
+        com.barberpro.app.data.repository.BusinessRepository(
+            (context.applicationContext as com.barberpro.app.BarberProApp).container
+        ).get().firstOrNull()
+    } catch (e: Exception) {
+        null
+    }
     pm.init(center = false)
+    pm.alignCenter(true)
     pm.bold(true)
-    pm.printText("BARBER PRO")
+    pm.printText(business?.name ?: "Barber Pro")
     pm.bold(false)
+    business?.address?.trim()?.takeIf { it.isNotBlank() }?.let { pm.printText(it) }
+    val contact = listOfNotNull(
+        business?.phone?.trim()?.takeIf { it.isNotBlank() }?.let { "Tel: $it" },
+        business?.whatsapp?.trim()?.takeIf { it.isNotBlank() && it != business?.phone?.trim() }?.let { "WhatsApp: $it" }
+    ).joinToString("  ·  ")
+    if (contact.isNotBlank()) pm.printText(contact)
+    pm.alignCenter(false)
     pm.printText("Comprobante ${r.folio}")
     pm.printText("--------------------------------")
     pm.printText("Cliente: ${r.clientName}")
@@ -301,6 +317,9 @@ private suspend fun printReceipt(context: android.content.Context, r: QuickAtten
     pm.printText("TOTAL: ${"%.2f".format(r.total)}")
     pm.bold(false)
     if (r.pointsEarned > 0) pm.printText("Puntos: +${r.pointsEarned}")
+    pm.printText("--------------------------------")
+    pm.printText("powered by Nathanael Pacheco")
+    pm.printText("986 110 7921 - Sistemas a tu medida")
     pm.feed(2)
     pm.cut()
     pm.disconnect()

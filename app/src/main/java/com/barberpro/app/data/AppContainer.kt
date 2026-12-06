@@ -10,7 +10,7 @@ class AppContainer(context: Context) {
         BarberProDatabase::class.java,
         "barberpro.db"
     )
-        .addMigrations(BarberProDatabase.MIGRATION_1_2)
+        .addMigrations(BarberProDatabase.MIGRATION_1_2, BarberProDatabase.MIGRATION_2_3)
         .build()
 
     val businessDao = database.businessDao()

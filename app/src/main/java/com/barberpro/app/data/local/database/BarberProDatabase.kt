@@ -25,7 +25,7 @@ import com.barberpro.app.data.local.entities.*
         HolidayEntity::class,
         NotificationEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class BarberProDatabase : RoomDatabase() {
@@ -47,6 +47,14 @@ abstract class BarberProDatabase : RoomDatabase() {
 
     companion object {
         /** v1 → v2: agrega la tabla de historial de notificaciones. Sin migraciones destructivas. */
+        /** v2 -> v3: comisión por barbero (porcentaje o monto fijo por corte). */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE barbers ADD COLUMN commissionType TEXT NOT NULL DEFAULT 'PERCENT'")
+                db.execSQL("ALTER TABLE barbers ADD COLUMN commissionValue REAL NOT NULL DEFAULT 0")
+            }
+        }
+
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(

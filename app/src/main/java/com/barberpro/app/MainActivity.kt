@@ -10,8 +10,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import com.barberpro.app.ui.navigation.BarberProNavHost
+import com.barberpro.app.ui.screens.login.LoginScreen
 import com.barberpro.app.ui.theme.BarberProTheme
+import com.barberpro.app.util.AuthManager
 
 class MainActivity : ComponentActivity() {
 
@@ -31,7 +35,12 @@ class MainActivity : ComponentActivity() {
         setContent {
             BarberProTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    BarberProNavHost()
+                    val loggedIn by AuthManager.sessionFlow(this@MainActivity).collectAsState(initial = null)
+                    when (loggedIn) {
+                        true -> BarberProNavHost()
+                        false -> LoginScreen(onSuccess = { /* sessionFlow se actualiza solo */ })
+                        null -> Unit // aún leyendo la sesión
+                    }
                 }
             }
         }

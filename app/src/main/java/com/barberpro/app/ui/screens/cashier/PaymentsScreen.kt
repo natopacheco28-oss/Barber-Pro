@@ -1,5 +1,6 @@
 package com.barberpro.app.ui.screens.cashier
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -27,6 +28,7 @@ fun PaymentsScreen(navController: NavController) {
     val total by vm.total
     val method by vm.method
     val concept by vm.concept
+    val barbers by vm.barbers.collectAsState()
     var received by remember { mutableStateOf("") }
 
     val totalNum = total.toDoubleOrNull() ?: 0.0
@@ -51,6 +53,30 @@ fun PaymentsScreen(navController: NavController) {
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
+
+            // Barbero que atendió (obligatorio)
+            Text("Barbero que atendió *", style = MaterialTheme.typography.labelLarge)
+            if (barbers.isEmpty()) {
+                Text(
+                    "No hay barberos activos. Registra uno en Barberos → Más.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            } else {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState())
+                ) {
+                    barbers.forEach { b ->
+                        FilterChip(
+                            selected = vm.selectedBarberId.value == b.id,
+                            onClick = { vm.selectedBarberId.value = b.id },
+                            label = { Text(b.name) },
+                            leadingIcon = { Icon(Icons.Default.ContentCut, null, modifier = Modifier.size(16.dp)) }
+                        )
+                    }
+                }
+            }
 
             // Total destacado
             Card(
@@ -145,7 +171,7 @@ fun PaymentsScreen(navController: NavController) {
                         }
                     }
                 },
-                enabled = totalNum > 0 && concept.isNotBlank(),
+                enabled = totalNum > 0 && concept.isNotBlank() && vm.selectedBarberId.value != null,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 shape = MaterialTheme.shapes.medium
             ) { Icon(Icons.Default.CheckCircle, null); Spacer(Modifier.width(8.dp)); Text("Guardar pago") }

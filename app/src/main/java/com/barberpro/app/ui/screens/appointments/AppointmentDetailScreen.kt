@@ -41,6 +41,8 @@ fun AppointmentDetailScreen(navController: NavController, appointmentId: Long) {
     val services by vm.services.collectAsState()
     val scope = rememberCoroutineScope()
     val businessName = remember { mutableStateOf("Barber Pro") }
+    val businessAddress = remember { mutableStateOf("") }
+    val businessContact = remember { mutableStateOf("") }
     var printMessage by remember { mutableStateOf<String?>(null) }
 
     // Plantillas de WhatsApp (DataStore)
@@ -54,7 +56,13 @@ fun AppointmentDetailScreen(navController: NavController, appointmentId: Long) {
 
     LaunchedEffect(Unit) {
         val container = (context.applicationContext as com.barberpro.app.BarberProApp).container
-        businessName.value = BusinessRepository(container).get().firstOrNull()?.name ?: "Barber Pro"
+        val business = BusinessRepository(container).get().firstOrNull()
+        businessName.value = business?.name ?: "Barber Pro"
+        businessAddress.value = business?.address?.trim().orEmpty()
+        businessContact.value = listOfNotNull(
+            business?.phone?.trim()?.takeIf { it.isNotBlank() }?.let { "Tel: $it" },
+            business?.whatsapp?.trim()?.takeIf { it.isNotBlank() && it != business?.phone?.trim() }?.let { "WhatsApp: $it" }
+        ).joinToString("  ·  ")
     }
 
     Scaffold(topBar = { TopBar(title = "Detalle de cita", onBack = { navController.popBackStack() }) }) { padding ->
@@ -256,9 +264,13 @@ fun AppointmentDetailScreen(navController: NavController, appointmentId: Long) {
                             return@launch
                         }
                         printer.init(center = false)
+                        printer.alignCenter(true)
                         printer.bold(true)
                         printer.printText(businessName.value)
                         printer.bold(false)
+                        if (businessAddress.value.isNotBlank()) printer.printText(businessAddress.value)
+                        if (businessContact.value.isNotBlank()) printer.printText(businessContact.value)
+                        printer.alignCenter(false)
                         printer.printText("CITA #${a.id}")
                         printer.printText("--------------------------------")
                         printer.printText("Cliente: ${client?.fullName ?: "-"}")
@@ -269,6 +281,9 @@ fun AppointmentDetailScreen(navController: NavController, appointmentId: Long) {
                         printer.bold(true)
                         printer.printText("TOTAL: ${CurrencyFmt.format(a.price)}")
                         printer.bold(false)
+                        printer.printText("--------------------------------")
+                        printer.printText("powered by Nathanael Pacheco")
+                        printer.printText("986 110 7921 - Sistemas a tu medida")
                         printer.feed(2)
                         printer.cut()
                         printMessage = "Ticket enviado a la impresora"

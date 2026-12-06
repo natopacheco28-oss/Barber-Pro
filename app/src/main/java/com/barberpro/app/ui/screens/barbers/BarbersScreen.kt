@@ -139,6 +139,13 @@ private fun BarberCard(
                     if (barber.specialties.isNotBlank()) {
                         Text(barber.specialties, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    if (barber.commissionValue > 0) {
+                        Text(
+                            if (barber.commissionType == "PERCENT") "Comisión: ${barber.commissionValue}%" else "Comisión: ${CurrencyFmt.format(barber.commissionValue)} por corte",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
                 // Estado activo
                 Surface(
@@ -210,6 +217,8 @@ private fun BarberFormDialog(
     var phone by remember { mutableStateOf(initial.phone) }
     var specialties by remember { mutableStateOf(initial.specialties) }
     var active by remember { mutableStateOf(initial.isActive) }
+    var commissionType by remember { mutableStateOf(initial.commissionType) }
+    var commissionValue by remember { mutableStateOf(if (initial.commissionValue == 0.0) "" else initial.commissionValue.toString().removeSuffix(".0")) }
     var error by remember { mutableStateOf(false) }
 
     AlertDialog(
@@ -228,6 +237,27 @@ private fun BarberFormDialog(
                 )
                 OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("Teléfono") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = specialties, onValueChange = { specialties = it }, label = { Text("Especialidades") }, modifier = Modifier.fillMaxWidth())
+                Text("Comisión", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = commissionType == "PERCENT",
+                        onClick = { commissionType = "PERCENT" },
+                        label = { Text("Porcentaje %") }
+                    )
+                    FilterChip(
+                        selected = commissionType == "FIXED",
+                        onClick = { commissionType = "FIXED" },
+                        label = { Text("Fijo por corte") }
+                    )
+                }
+                OutlinedTextField(
+                    value = commissionValue,
+                    onValueChange = { commissionValue = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                    label = { Text(if (commissionType == "PERCENT") "Comisión (%)" else "Comisión por corte ($)") },
+                    singleLine = true,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Activo", Modifier.weight(1f))
                     Switch(checked = active, onCheckedChange = { active = it })
@@ -242,7 +272,9 @@ private fun BarberFormDialog(
                         name = name.trim(),
                         phone = phone.trim(),
                         specialties = specialties.trim(),
-                        isActive = active
+                        isActive = active,
+                        commissionType = commissionType,
+                        commissionValue = commissionValue.toDoubleOrNull() ?: 0.0
                     )
                 )
             }) { Text("Guardar") }

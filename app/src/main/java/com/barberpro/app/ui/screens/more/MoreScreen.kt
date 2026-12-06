@@ -25,6 +25,7 @@ fun MoreScreen(navController: NavController) {
         MoreOption("Fidelidad", "Reglas y puntos", Icons.Default.Star, Screen.Loyalty.route),
         MoreOption("Barberos", "Equipo y horarios", Icons.Default.ContentCut, Screen.BarberManage.route),
         MoreOption("Reportes", "Ventas y métricas", Icons.Default.BarChart, Screen.Reports.route),
+        MoreOption("Comisiones", "Cortes, ranking y cierre diario", Icons.Default.Payments, Screen.Commissions.route),
         MoreOption("Notificaciones", "Recordatorios", Icons.Default.Notifications, Screen.Notifications.route),
         MoreOption("WhatsApp", "Plantillas y logs", Icons.Default.Chat, Screen.WhatsAppSettings.route),
         MoreOption("Impresoras", "Bluetooth ESC/POS", Icons.Default.Print, Screen.PrinterSettings.route),

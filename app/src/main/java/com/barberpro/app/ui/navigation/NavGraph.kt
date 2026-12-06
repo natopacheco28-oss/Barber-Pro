@@ -41,6 +41,7 @@ sealed class Screen(val route: String, val label: String, val icon: ImageVector)
     object Payments : Screen("payments", "Pagos", Icons.Default.Payments)
     object SalesHistory : Screen("sales_history", "Ventas", Icons.Default.Receipt)
     object Reports : Screen("reports", "Reportes", Icons.Default.BarChart)
+    object Commissions : Screen("commissions", "Comisiones", Icons.Default.Payments)
     object Notifications : Screen("notifications", "Notificaciones", Icons.Default.Notifications)
     object WhatsAppSettings : Screen("whatsapp_settings", "WhatsApp", Icons.Default.Chat)
     object PrinterSettings : Screen("printer_settings", "Impresoras", Icons.Default.Print)
@@ -149,6 +150,7 @@ private fun AppNavHost(navController: NavHostController, modifier: Modifier = Mo
         composable(Screen.Payments.route) { com.barberpro.app.ui.screens.cashier.PaymentsScreen(navController) }
         composable(Screen.SalesHistory.route) { com.barberpro.app.ui.screens.cashier.SalesHistoryScreen(navController) }
         composable(Screen.Reports.route) { com.barberpro.app.ui.screens.reports.ReportsScreen(navController) }
+        composable(Screen.Commissions.route) { com.barberpro.app.ui.screens.commissions.CommissionsScreen(navController) }
         composable(Screen.Notifications.route) { com.barberpro.app.ui.screens.notifications.NotificationsScreen(navController) }
         composable(Screen.WhatsAppSettings.route) { com.barberpro.app.ui.screens.whatsapp.WhatsAppSettingsScreen(navController) }
         composable(Screen.PrinterSettings.route) { com.barberpro.app.ui.screens.printers.PrinterSettingsScreen(navController) }

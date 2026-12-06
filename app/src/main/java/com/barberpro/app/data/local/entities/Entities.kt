@@ -61,7 +61,9 @@ data class BarberEntity(
     val workSchedule: String = "",
     val restDays: String = "",
     val services: String = "",
-    val isActive: Boolean = true
+    val isActive: Boolean = true,
+    val commissionType: String = "PERCENT", // PERCENT | FIXED
+    val commissionValue: Double = 0.0
 )
 
 @Entity(tableName = "appointments")
