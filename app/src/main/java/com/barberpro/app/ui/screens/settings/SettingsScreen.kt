@@ -208,7 +208,7 @@ fun SettingsScreen(navController: NavController) {
             title = { Text("Contraseña maestra") },
             text = {
                 Column {
-                    Text(if (masterTarget == "change") "Ingresa la contraseña maestra para cambiar las credenciales." else "Ingresa la contraseña maestra para restablecer las credenciales de fábrica (nato / 1208).")
+                    Text(if (masterTarget == "change") "Ingresa la contraseña maestra para cambiar las credenciales." else "Ingresa la contraseña maestra para restablecer las credenciales de fábrica.")
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = masterPassword,

@@ -16,7 +16,7 @@ private val Context.authDataStore by preferencesDataStore(name = "auth_prefs")
  * Autenticación local de la app.
  *
  * Reglas de negocio:
- * - Credenciales por defecto de fábrica: usuario `nato` / clave `1208`.
+ * - Restablece las credenciales de fábrica sin exponerlas en la UI ni en mensajes.
  * - Las credenciales se guardan como hash SHA-256 con sal; nunca en texto claro.
  * - Cambiar/restablecer credenciales exige la contraseña maestra del desarrollador.
  * - Si se desinstala la app, el almacenamiento se borra y vuelven las credenciales de fábrica.
