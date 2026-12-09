@@ -4,7 +4,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -66,7 +68,7 @@ fun QuickAttentionScreen(navController: NavController) {
                         Text("Venta registrada", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         Text("Folio ${r.folio}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(
-                            "${DateUtils.formatDateShort(r.date)} · ${DateUtils.formatTime(r.time)}",
+                            DateUtils.formatDateTime(r.date, r.time),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -196,7 +198,13 @@ fun QuickAttentionScreen(navController: NavController) {
                 }
                 if (servicesExpanded) {
                     Card(Modifier.fillMaxWidth()) {
-                        Column {
+                        // Altura máxima con scroll: soporta muchos servicios sin
+                        // empujar el resto del formulario fuera de la pantalla.
+                        Column(
+                            Modifier
+                                .heightIn(max = 320.dp)
+                                .verticalScroll(rememberScrollState())
+                        ) {
                             services.forEachIndexed { index, s ->
                                 val selected = s.id in vm.selectedServiceIds.value
                                 Row(
@@ -324,10 +332,7 @@ private suspend fun printReceipt(context: android.content.Context, r: QuickAtten
     if (target == null || !pm.connect(target.address, target)) return
     val ticket = TicketPrinter.load(context)
     TicketPrinter.printHeader(pm, ticket)
-    pm.printText("Comprobante ${r.folio}")
-    pm.printText("Fecha: ${DateUtils.formatDateShort(r.date)}")
-    pm.printText("Hora: ${DateUtils.formatTime(r.time)}")
-    pm.printText("--------------------------------")
+    TicketPrinter.printReceiptInfo(pm, "COMPROBANTE", r.folio, r.date, r.time)
     pm.printText("Cliente: ${r.clientName}")
     pm.printText("Servicio: ${r.serviceNames}")
     if (r.barberName.isNotBlank()) pm.printText("Barbero: ${r.barberName}")

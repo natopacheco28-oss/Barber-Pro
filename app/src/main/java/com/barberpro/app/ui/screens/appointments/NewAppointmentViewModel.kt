@@ -46,11 +46,20 @@ class NewAppointmentViewModel(app: Application) : AndroidViewModel(app) {
     init {
         // Cargas INDEPENDIENTES: antes se ejecutaban en secuencia dentro de una
         // sola corrutina y los dos últimos listados nunca se cargaban.
-        viewModelScope.launch { clientRepo.getAll().collect { clients.value = it } }
-        viewModelScope.launch { serviceRepo.getActive().collect { services.value = it } }
-        viewModelScope.launch { barberRepo.getActive().collect { barbers.value = it } }
+        // runCatching: un fallo de datos no debe cerrar la app.
         viewModelScope.launch {
-            businessRepo.get().firstOrNull()?.let { defaultDuration = it.defaultAppointmentDuration }
+            runCatching { clientRepo.getAll().collect { clients.value = it } }
+        }
+        viewModelScope.launch {
+            runCatching { serviceRepo.getActive().collect { services.value = it } }
+        }
+        viewModelScope.launch {
+            runCatching { barberRepo.getActive().collect { barbers.value = it } }
+        }
+        viewModelScope.launch {
+            runCatching {
+                businessRepo.get().firstOrNull()?.let { defaultDuration = it.defaultAppointmentDuration }
+            }
         }
     }
 
@@ -117,24 +126,28 @@ class NewAppointmentViewModel(app: Application) : AndroidViewModel(app) {
             )
         )
 
-        // Notificación de cita nueva + recordatorio programado.
+        // Notificación de cita nueva + recordatorio programado. La cita ya
+        // quedó guardada: si el aviso o la alarma fallan, no se reporta como
+        // error de guardado ni se cierra la app.
         val context = getApplication<Application>()
         val clientName = clients.value.firstOrNull { it.id == cid }?.fullName ?: "Cliente"
         val serviceNames = services.value.filter { it.id in selectedServiceIds.value }
             .joinToString(", ") { it.name }
-        NotificationHelper.showInfo(
-            context,
-            "Cita registrada",
-            "$clientName · $dateText $startText",
-            appointmentId = newId,
-            type = "APPOINTMENT"
-        )
-        val settings = NotificationPrefs.settings(context).first()
-        if (settings.enabled) {
-            ReminderScheduler.schedule(
-                context, newId, clientName, serviceNames,
-                dateText, startText, settings.minutesBefore
+        runCatching {
+            NotificationHelper.showInfo(
+                context,
+                "Cita registrada",
+                "$clientName · ${DateUtils.formatDateShort(dateText)} ${DateUtils.formatTime(startText)}",
+                appointmentId = newId,
+                type = "APPOINTMENT"
             )
+            val settings = NotificationPrefs.settings(context).first()
+            if (settings.enabled) {
+                ReminderScheduler.schedule(
+                    context, newId, clientName, serviceNames,
+                    dateText, startText, settings.minutesBefore
+                )
+            }
         }
         error.value = null
         return true

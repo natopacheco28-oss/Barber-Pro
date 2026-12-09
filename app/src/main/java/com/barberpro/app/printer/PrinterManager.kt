@@ -290,27 +290,9 @@ class PrinterManager(private val context: Context) {
         val o = out ?: return@withContext false
         try {
             val scaled = scaleForPrint(bitmap, widthDots)
-            val w = scaled.width
             val h = scaled.height
-            val bytesPerRow = (w + 7) / 8
-            val raster = ByteArray(bytesPerRow * h)
-            val pixels = IntArray(w * h)
-            scaled.getPixels(pixels, 0, w, 0, 0, w, h)
-            for (y in 0 until h) {
-                for (x in 0 until w) {
-                    val p = pixels[y * w + x]
-                    val alpha = (p ushr 24) and 0xFF
-                    val r = (p shr 16) and 0xFF
-                    val g = (p shr 8) and 0xFF
-                    val b = p and 0xFF
-                    val lum = (r * 299 + g * 587 + b * 114) / 1000
-                    // Píxeles oscuros y no transparentes se imprimen en negro.
-                    if (alpha > 40 && lum < 160) {
-                        val idx = y * bytesPerRow + (x / 8)
-                        raster[idx] = (raster[idx].toInt() or (0x80 shr (x % 8))).toByte()
-                    }
-                }
-            }
+            val raster = rasterize(scaled)
+            val bytesPerRow = (scaled.width + 7) / 8
             val header = byteArrayOf(
                 0x1D, 0x76, 0x30, 0x00,
                 (bytesPerRow and 0xFF).toByte(), ((bytesPerRow shr 8) and 0xFF).toByte(),
@@ -328,6 +310,75 @@ class PrinterManager(private val context: Context) {
         } catch (e: Exception) {
             false
         }
+    }
+
+    /**
+     * Convierte el logo a mapa de bits monocromo ESC/POS.
+     *
+     * La mayoría de los logos vienen con fondo transparente o blanco, pero
+     * algunos negocios usan logotipos claros sobre fondo oscuro. Para que
+     * siempre se impriman, se calcula el brillo medio del contenido opaco y
+     * se invierte cuando el fondo es oscuro. Si aun así no hay píxeles que
+     * imprimir, se usa la silueta de todo el contenido visible.
+     */
+    private fun rasterize(src: Bitmap): ByteArray {
+        val w = src.width.coerceAtLeast(1)
+        val h = src.height.coerceAtLeast(1)
+        val bytesPerRow = (w + 7) / 8
+        val raster = ByteArray(bytesPerRow * h)
+        val pixels = IntArray(w * h)
+        try {
+            src.getPixels(pixels, 0, w, 0, 0, src.width, src.height)
+        } catch (_: Exception) {
+            return raster
+        }
+
+        var lumSum = 0L
+        var opaqueCount = 0
+        for (p in pixels) {
+            val alpha = (p ushr 24) and 0xFF
+            if (alpha <= 24) continue
+            val r = (p shr 16) and 0xFF
+            val g = (p shr 8) and 0xFF
+            val b = p and 0xFF
+            lumSum += (r * 299 + g * 587 + b * 114) / 1000
+            opaqueCount++
+        }
+        if (opaqueCount == 0) return raster
+
+        // Fondo oscuro: el logotipo suele ser claro, así que se invierte.
+        val invert = (lumSum / opaqueCount) < 110
+        var marked = 0
+        for (y in 0 until h) {
+            for (x in 0 until w) {
+                val p = pixels[y * w + x]
+                val alpha = (p ushr 24) and 0xFF
+                if (alpha <= 24) continue
+                val r = (p shr 16) and 0xFF
+                val g = (p shr 8) and 0xFF
+                val b = p and 0xFF
+                val lum = (r * 299 + g * 587 + b * 114) / 1000
+                val effective = if (invert) 255 - lum else lum
+                if (effective < 170) {
+                    val idx = y * bytesPerRow + (x / 8)
+                    raster[idx] = (raster[idx].toInt() or (0x80 shr (x % 8))).toByte()
+                    marked++
+                }
+            }
+        }
+        // Respaldo: si no se marcó nada, imprimir la silueta visible.
+        if (marked == 0) {
+            for (y in 0 until h) {
+                for (x in 0 until w) {
+                    val alpha = (pixels[y * w + x] ushr 24) and 0xFF
+                    if (alpha > 24) {
+                        val idx = y * bytesPerRow + (x / 8)
+                        raster[idx] = (raster[idx].toInt() or (0x80 shr (x % 8))).toByte()
+                    }
+                }
+            }
+        }
+        return raster
     }
 
     /**

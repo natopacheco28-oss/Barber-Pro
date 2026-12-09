@@ -3,11 +3,26 @@ package com.barberpro.app.data.repository
 import com.barberpro.app.data.AppContainer
 import com.barberpro.app.data.local.entities.*
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.firstOrNull
 
 class BusinessRepository(private val c: AppContainer) {
     fun get() = c.businessDao.getBusiness()
     suspend fun upsert(b: BusinessEntity) = c.businessDao.upsert(b)
-    suspend fun updateLogo(path: String?) = c.businessDao.updateLogo(path)
+
+    /**
+     * Guarda el logo conservando el resto de los datos del negocio.
+     * Si la fila aún no existe (por ejemplo, una instalación que no pasó
+     * por la configuración inicial), se crea para que el logo no se pierda
+     * y sí aparezca en los tickets.
+     */
+    suspend fun updateLogo(path: String?) {
+        val existing = c.businessDao.getBusiness().firstOrNull()
+        if (existing != null) {
+            c.businessDao.upsert(existing.copy(logoPath = path))
+        } else {
+            c.businessDao.upsert(BusinessEntity(logoPath = path))
+        }
+    }
 }
 
 class ClientRepository(private val c: AppContainer) {
@@ -69,6 +84,11 @@ class SaleRepository(private val c: AppContainer) {
     suspend fun insert(s: SaleEntity): Long = c.saleDao.insert(s)
     suspend fun totalByRange(from: Long, to: Long) = c.saleDao.totalByRange(from, to)
     suspend fun countByRange(from: Long, to: Long) = c.saleDao.countByRange(from, to)
+    suspend fun countAll() = c.saleDao.countAll()
+
+    /** Folio consecutivo corto (V-00001, V-00002…), no derivado de la fecha. */
+    suspend fun nextFolio(prefix: String = "V"): String =
+        com.barberpro.app.util.DateUtils.folio(prefix, c.saleDao.countAll() + 1)
 }
 
 class CashRepository(private val c: AppContainer) {

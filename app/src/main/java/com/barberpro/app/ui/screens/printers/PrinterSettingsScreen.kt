@@ -22,8 +22,13 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.barberpro.app.printer.PrinterDevice
 import com.barberpro.app.printer.PrinterManager
+import com.barberpro.app.printer.TicketPrinter
 import com.barberpro.app.ui.components.TopBar
+import com.barberpro.app.util.DateUtils
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun PrinterSettingsScreen(navController: NavController) {
@@ -262,16 +267,13 @@ fun PrinterSettingsScreen(navController: NavController) {
                             message = "Conecta una impresora primero"
                             return@launch
                         }
-                        pm.init(center = true)
-                        pm.bold(true)
-                        pm.printText("BARBER PRO")
-                        pm.bold(false)
-                        pm.printText("TICKET DE PRUEBA")
-                        pm.printText("----------------------------")
+                        val ticket = TicketPrinter.load(context)
+                        TicketPrinter.printHeader(pm, ticket)
+                        val nowTime = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+                        TicketPrinter.printReceiptInfo(pm, "TICKET DE PRUEBA", "P-00001", DateUtils.today(), nowTime)
                         pm.printText("Impresora Bluetooth OK")
                         pm.printText("58 mm / 80 mm ESC/POS")
-                        pm.printText("----------------------------")
-                        pm.printText("Gracias")
+                        TicketPrinter.printFooter(pm, ticket)
                         pm.feed(2)
                         pm.cut()
                         message = "Ticket de prueba enviado"

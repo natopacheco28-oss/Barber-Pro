@@ -58,6 +58,9 @@ object NotificationHelper {
         time: String,
         date: String = ""
     ) {
+        // La app trabaja en formato 12 h también en los avisos.
+        val time12 = DateUtils.formatTime(time)
+        val dateShort = if (date.isNotBlank()) DateUtils.formatDateShort(date) else ""
         val intent = Intent(context, MainActivity::class.java).apply {
             putExtra("appointmentId", appointmentId)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -69,12 +72,12 @@ object NotificationHelper {
         val notification = NotificationCompat.Builder(context, "barberpro_reminders")
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("Recordatorio de cita")
-            .setContentText("$clientName · $service · $time")
+            .setContentText("$clientName · $service · $time12")
             .setStyle(
                 NotificationCompat.BigTextStyle().bigText(
                     "Cliente: $clientName\nServicio: $service\n" +
-                        (if (date.isNotBlank()) "Fecha: $date\n" else "") +
-                        "Hora: $time\n\n¿Deseas avisarle por WhatsApp?"
+                        (if (dateShort.isNotBlank()) "Fecha: $dateShort\n" else "") +
+                        "Hora: $time12\n\n¿Deseas avisarle por WhatsApp?"
                 )
             )
             .setContentIntent(pi)
@@ -87,7 +90,7 @@ object NotificationHelper {
 
         log(
             context, "REMINDER",
-            "Recordatorio: cita a las $time",
+            "Recordatorio: cita a las $time12",
             "Cliente: $clientName · Servicio: $service",
             appointmentId = appointmentId
         )

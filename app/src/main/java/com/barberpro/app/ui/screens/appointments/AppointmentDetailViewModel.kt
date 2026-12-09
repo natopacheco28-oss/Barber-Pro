@@ -13,6 +13,7 @@ import com.barberpro.app.data.repository.AppointmentRepository
 import com.barberpro.app.data.repository.ClientRepository
 import com.barberpro.app.data.repository.LoyaltyRepository
 import com.barberpro.app.data.repository.ServiceRepository
+import com.barberpro.app.util.DateUtils
 import com.barberpro.app.util.NotificationHelper
 import com.barberpro.app.util.NotificationPrefs
 import com.barberpro.app.util.ReminderScheduler
@@ -64,7 +65,7 @@ class AppointmentDetailViewModel(app: Application, val appointmentId: Long) : An
                     ReminderScheduler.cancel(context, current.id)
                     NotificationHelper.showInfo(
                         context, "Cita cancelada",
-                        "$clientName · ${current.date} ${current.startTime}",
+                        "$clientName · ${DateUtils.formatDateTime(current.date, current.startTime)}",
                         appointmentId = current.id, type = "APPOINTMENT"
                     )
                 }
@@ -74,7 +75,7 @@ class AppointmentDetailViewModel(app: Application, val appointmentId: Long) : An
                     if (previous != "FINISHED") awardLoyaltyPoints(updated)
                     NotificationHelper.showInfo(
                         context, "Cita finalizada",
-                        "$clientName · ${current.date} ${current.startTime}",
+                        "$clientName · ${DateUtils.formatDateTime(current.date, current.startTime)}",
                         appointmentId = current.id, type = "APPOINTMENT"
                     )
                 }
@@ -91,7 +92,7 @@ class AppointmentDetailViewModel(app: Application, val appointmentId: Long) : An
                     NotificationHelper.log(
                         context, "APPOINTMENT",
                         "Cita actualizada: $status",
-                        "$clientName · ${updated.date} ${updated.startTime}",
+                        "$clientName · ${DateUtils.formatDateTime(updated.date, updated.startTime)}",
                         appointmentId = updated.id
                     )
                 }

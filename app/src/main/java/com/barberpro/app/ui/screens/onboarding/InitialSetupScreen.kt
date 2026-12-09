@@ -82,14 +82,14 @@ fun InitialSetupScreen(navController: NavController) {
                 OutlinedTextField(
                     value = openTime,
                     onValueChange = { openTime = it },
-                    label = { Text("Apertura (HH:mm)") },
+                    label = { Text("Apertura (ej. 9:00 AM)") },
                     singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
                 OutlinedTextField(
                     value = closeTime,
                     onValueChange = { closeTime = it },
-                    label = { Text("Cierre (HH:mm)") },
+                    label = { Text("Cierre (ej. 8:00 PM)") },
                     singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
@@ -118,8 +118,8 @@ fun InitialSetupScreen(navController: NavController) {
                                 phone = phone.trim(),
                                 whatsapp = whatsapp.trim(),
                                 address = address.trim(),
-                                openTime = openTime.ifBlank { "09:00" },
-                                closeTime = closeTime.ifBlank { "20:00" }
+                                openTime = com.barberpro.app.util.DateUtils.normalizeTime(openTime) ?: "09:00",
+                                closeTime = com.barberpro.app.util.DateUtils.normalizeTime(closeTime) ?: "20:00"
                             )
                             repo.upsert(entity)
                             navController.navigate(Screen.Home.route) { popUpTo(0) { inclusive = true } }

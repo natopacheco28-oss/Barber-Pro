@@ -1,6 +1,8 @@
 package com.barberpro.app.util
 
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -81,6 +83,34 @@ object DateUtils {
     fun formatDateShort(date: String): String = try {
         LocalDate.parse(date).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
     } catch (e: Exception) { date }
+
+    /** Fecha y hora de una cita en una sola línea: "dd/MM/yyyy · h:mm AM/PM". */
+    fun formatDateTime(date: String, time: String): String =
+        "${formatDateShort(date)} · ${formatTime(time)}"
+
+    /** Fecha y hora de un instante (ventas, notificaciones) siempre en formato 12 h. */
+    fun formatTimestamp(timestamp: Long): String = try {
+        val dt = Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault())
+        val h24 = dt.hour
+        val h12 = when {
+            h24 == 0 -> 12
+            h24 > 12 -> h24 - 12
+            else -> h24
+        }
+        val suffix = if (h24 < 12) "AM" else "PM"
+        String.format(
+            Locale.US,
+            "%02d/%02d/%04d %d:%02d %s",
+            dt.dayOfMonth, dt.monthValue, dt.year, h12, dt.minute, suffix
+        )
+    } catch (e: Exception) { "" }
+
+    /**
+     * Folio corto y legible, independiente de la fecha.
+     * Ejemplo: folio("V", 12) = "V-00012".
+     */
+    fun folio(prefix: String, sequence: Int): String =
+        "$prefix-" + sequence.coerceAtLeast(1).toString().padStart(5, '0')
 
     /**
      * Suma minutos a una hora. Si la hora no es válida, devuelve el texto

@@ -1,9 +1,17 @@
 package com.barberpro.app.ui.screens.appointments
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
@@ -21,7 +29,14 @@ fun NewAppointmentScreen(navController: NavController) {
     val barbers by vm.barbers.collectAsState()
 
     Scaffold(topBar = { TopBar(title = "Nueva cita", onBack = { navController.popBackStack() }) }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             // Client selector
             Text("Cliente", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
             var clientExpanded by remember { mutableStateOf(false) }
@@ -38,27 +53,87 @@ fun NewAppointmentScreen(navController: NavController) {
                     }
                 }
             }
-            // Services multi-select: la lista se abre al tocar, no ocupa la pantalla
-            Text("Servicios", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+            // Servicios: sugerencia que despliega la lista en columna, con
+            // checkboxes y scroll interno. Así no se llena la pantalla.
+            Text("Servicios", fontWeight = FontWeight.SemiBold)
             var servicesExpanded by remember { mutableStateOf(false) }
-            ExposedDropdownMenuBox(expanded = servicesExpanded, onExpandedChange = { servicesExpanded = it }) {
-                OutlinedTextField(
-                    value = services.filter { it.id in vm.selectedServiceIds.value }.joinToString(", ") { it.name },
-                    onValueChange = {}, readOnly = true, label = { Text("Seleccionar servicios") },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = servicesExpanded) },
-                    modifier = Modifier.menuAnchor().fillMaxWidth()
-                )
-                ExposedDropdownMenu(expanded = servicesExpanded, onDismissRequest = { servicesExpanded = false }) {
-                    services.forEach { s ->
-                        DropdownMenuItem(
-                            text = { Text("${s.name} - ${CurrencyFmt.format(s.price)} (${s.durationMinutes} min)") },
-                            leadingIcon = { Checkbox(checked = s.id in vm.selectedServiceIds.value, onCheckedChange = null) },
-                            onClick = {
-                                val cur = vm.selectedServiceIds.value.toMutableSet()
-                                if (!cur.add(s.id)) cur.remove(s.id)
-                                vm.selectedServiceIds.value = cur
-                            }
+            val selectedServiceNames = services
+                .filter { it.id in vm.selectedServiceIds.value }
+                .joinToString(", ") { it.name }
+            Card(
+                onClick = { servicesExpanded = !servicesExpanded },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            selectedServiceNames.ifBlank { "Seleccionar servicios" },
+                            fontWeight = FontWeight.Medium
                         )
+                        Text(
+                            if (selectedServiceNames.isBlank()) "${services.size} servicios disponibles"
+                            else "${vm.selectedServiceIds.value.size} seleccionados · ${CurrencyFmt.format(vm.totalPrice)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Icon(
+                        if (servicesExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = if (servicesExpanded) "Cerrar lista" else "Abrir lista"
+                    )
+                }
+            }
+            if (services.isEmpty()) {
+                Text(
+                    "No hay servicios activos. Créalos desde Servicios.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (servicesExpanded) {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(
+                        Modifier
+                            .heightIn(max = 320.dp)
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        services.forEachIndexed { index, s ->
+                            val selected = s.id in vm.selectedServiceIds.value
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        val cur = vm.selectedServiceIds.value.toMutableSet()
+                                        if (!cur.add(s.id)) cur.remove(s.id)
+                                        vm.selectedServiceIds.value = cur
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Checkbox(
+                                    checked = selected,
+                                    onCheckedChange = {
+                                        val cur = vm.selectedServiceIds.value.toMutableSet()
+                                        if (!cur.add(s.id)) cur.remove(s.id)
+                                        vm.selectedServiceIds.value = cur
+                                    }
+                                )
+                                Column(Modifier.weight(1f)) {
+                                    Text(s.name, fontWeight = FontWeight.Medium)
+                                    Text(
+                                        "${s.durationMinutes} min",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Text(
+                                    CurrencyFmt.format(s.price),
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            if (index < services.lastIndex) HorizontalDivider()
+                        }
                     }
                 }
             }

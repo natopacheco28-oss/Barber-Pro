@@ -165,8 +165,9 @@ class QuickAttentionViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
 
-                // 3) Venta
-                val folio = "V-" + SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault()).format(Date())
+                // 3) Venta. Folio corto y consecutivo: la fecha y la hora
+                // se imprimen por separado en el comprobante.
+                val folio = saleRepo.nextFolio()
                 val items = serviceList.joinToString(", ") { it.name }
                 saleRepo.insert(
                     SaleEntity(

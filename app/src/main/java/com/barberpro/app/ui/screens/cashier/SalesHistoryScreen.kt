@@ -11,6 +11,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.barberpro.app.ui.components.TopBar
 import com.barberpro.app.util.CurrencyFmt
+import com.barberpro.app.util.DateUtils
 
 @Composable
 fun SalesHistoryScreen(navController: NavController) {
@@ -24,6 +25,11 @@ fun SalesHistoryScreen(navController: NavController) {
                     Column(Modifier.padding(16.dp)) {
                         Text(s.folio, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                         Text(s.items, style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            DateUtils.formatTimestamp(s.createdAt),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                         Text(CurrencyFmt.format(s.total), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                     }
                 }

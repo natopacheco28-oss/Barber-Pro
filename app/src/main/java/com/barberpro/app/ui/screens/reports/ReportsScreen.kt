@@ -41,6 +41,7 @@ fun ReportsScreen(navController: NavController) {
     val todayTotal by vm.todayTotal.collectAsState()
     val weekTotal by vm.weekTotal.collectAsState()
     val monthTotal by vm.monthTotal.collectAsState()
+    val error by vm.error.collectAsState()
 
     Scaffold(topBar = { TopBar(title = "Reportes", onBack = { navController.popBackStack() }) }) { padding ->
         Column(
@@ -57,6 +58,22 @@ fun ReportsScreen(navController: NavController) {
                         selected = period == p,
                         onClick = { vm.setPeriod(p) },
                         label = { Text(p.label) }
+                    )
+                }
+            }
+
+            // Un problema de datos se muestra aquí; nunca cierra la app.
+            error?.let { msg ->
+                Surface(
+                    Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.errorContainer
+                ) {
+                    Text(
+                        msg,
+                        Modifier.padding(12.dp),
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
             }

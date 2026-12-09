@@ -79,19 +79,28 @@ class ReportsViewModel(app: Application) : AndroidViewModel(app) {
     val weekTotal = MutableStateFlow(0.0)
     val monthTotal = MutableStateFlow(0.0)
 
+    /** Error legible para la UI; un fallo de datos no debe cerrar la app. */
+    val error = MutableStateFlow<String?>(null)
+
     init {
         viewModelScope.launch {
-            serviceRepo.getAll().collect { _services.value = it }
+            runCatching {
+                serviceRepo.getAll().collect { _services.value = it }
+            }.onFailure { error.value = "No se pudieron cargar los servicios" }
         }
         viewModelScope.launch {
-            barberRepo.getAll().collect { _barbers.value = it }
+            runCatching {
+                barberRepo.getAll().collect { _barbers.value = it }
+            }.onFailure { error.value = "No se pudieron cargar los barberos" }
         }
         viewModelScope.launch {
             // Totales fijos: hoy / semana / mes corriente
-            val today = LocalDate.now()
-            todayTotal.value = saleRepo.totalByRange(epochOf(today, false), System.currentTimeMillis())
-            weekTotal.value = saleRepo.totalByRange(epochOf(today.minusDays(6), false), System.currentTimeMillis())
-            monthTotal.value = saleRepo.totalByRange(epochOf(today.withDayOfMonth(1), false), System.currentTimeMillis())
+            runCatching {
+                val today = LocalDate.now()
+                todayTotal.value = saleRepo.totalByRange(epochOf(today, false), System.currentTimeMillis())
+                weekTotal.value = saleRepo.totalByRange(epochOf(today.minusDays(6), false), System.currentTimeMillis())
+                monthTotal.value = saleRepo.totalByRange(epochOf(today.withDayOfMonth(1), false), System.currentTimeMillis())
+            }.onFailure { error.value = "No se pudieron calcular los totales" }
         }
         // Recarga al cambiar de período
         viewModelScope.launch {
@@ -100,10 +109,16 @@ class ReportsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun loadPeriod(p: ReportPeriod) {
-        val (from, to) = rangeFor(p)
-        val sales = saleRepo.getByRange(epochOf(from, false), epochOf(to, true)).first()
-        _sales.value = sales
-        _appointments.value = apptRepo.getByDateRange(from.toString(), to.toString()).first()
+        runCatching {
+            val (from, to) = rangeFor(p)
+            _sales.value = saleRepo.getByRange(epochOf(from, false), epochOf(to, true)).first()
+            _appointments.value = apptRepo.getByDateRange(from.toString(), to.toString()).first()
+            error.value = null
+        }.onFailure { e ->
+            _sales.value = emptyList()
+            _appointments.value = emptyList()
+            error.value = "No se pudieron cargar los reportes: ${e.message ?: "error desconocido"}"
+        }
     }
 
     fun setPeriod(p: ReportPeriod) {

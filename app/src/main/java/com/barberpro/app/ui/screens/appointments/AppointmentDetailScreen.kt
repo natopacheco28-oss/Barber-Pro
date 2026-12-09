@@ -260,10 +260,14 @@ fun AppointmentDetailScreen(navController: NavController, appointmentId: Long) {
                         }
                         val ticket = TicketPrinter.load(context)
                         TicketPrinter.printHeader(printer, ticket)
-                        printer.printText("CITA #${a.id}")
-                        printer.printText("Fecha: ${DateUtils.formatDateShort(a.date)}")
-                        printer.printText("Hora: ${DateUtils.formatTime(a.startTime)} - ${DateUtils.formatTime(a.endTime)}")
-                        printer.printText("--------------------------------")
+                        TicketPrinter.printReceiptInfo(
+                            printer,
+                            title = "COMPROBANTE DE CITA",
+                            folio = "C-" + a.id.toString().padStart(5, '0'),
+                            date = a.date,
+                            time = a.startTime
+                        )
+                        printer.printText("Horario: ${DateUtils.formatTime(a.startTime)} - ${DateUtils.formatTime(a.endTime)}")
                         printer.printText("Cliente: ${client?.fullName ?: "-"}")
                         printer.printText("Servicios: $serviceNames")
                         printer.printText("--------------------------------")

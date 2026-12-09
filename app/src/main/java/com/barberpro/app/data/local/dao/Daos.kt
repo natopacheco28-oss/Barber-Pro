@@ -11,9 +11,6 @@ interface BusinessDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(business: BusinessEntity)
-
-    @Query("UPDATE business SET logoPath = :path WHERE id = 1")
-    suspend fun updateLogo(path: String?)
 }
 
 @Dao
@@ -149,6 +146,9 @@ interface SaleDao {
 
     @Query("SELECT COUNT(*) FROM sales WHERE createdAt BETWEEN :from AND :to")
     suspend fun countByRange(from: Long, to: Long): Int
+
+    @Query("SELECT COUNT(*) FROM sales")
+    suspend fun countAll(): Int
 }
 
 @Dao

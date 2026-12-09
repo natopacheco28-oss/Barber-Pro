@@ -25,12 +25,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
-import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.asImageBitmap
 import com.barberpro.app.ui.components.TopBar
 import com.barberpro.app.util.AuthManager
 import kotlinx.coroutines.launch
-import java.io.File
 
 @Composable
 fun SettingsScreen(navController: NavController) {
@@ -52,15 +50,12 @@ fun SettingsScreen(navController: NavController) {
 
     val logoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
-            // Copia la imagen a almacenamiento privado de la app
+            // Copia la imagen a almacenamiento privado de la app con el
+            // mismo almacén que usan los tickets, para que siempre coincida.
             scope.launch {
                 try {
-                    val dir = File(context.filesDir, "logos").apply { mkdirs() }
-                    val dest = File(dir, "logo_${System.currentTimeMillis()}.jpg")
-                    context.contentResolver.openInputStream(uri)?.use { input ->
-                        dest.outputStream().use { output -> input.copyTo(output) }
-                    }
-                    vm.setLogo(dest.absolutePath)
+                    val path = com.barberpro.app.util.LogoStore.import(context, uri)
+                    vm.setLogo(path)
                     snackbarHostState.showSnackbar("Logo actualizado")
                 } catch (e: Exception) {
                     snackbarHostState.showSnackbar("No se pudo guardar el logo: ${e.message}")
@@ -92,7 +87,9 @@ fun SettingsScreen(navController: NavController) {
 
             // Logo
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                val logoBitmap = remember(vm.logoPath.value) { vm.logoPath.value?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() } }
+                val logoBitmap = remember(vm.logoPath.value) {
+                    com.barberpro.app.util.LogoStore.loadScaled(vm.logoPath.value, maxPx = 256)?.asImageBitmap()
+                }
                 if (logoBitmap != null) {
                     Image(
                         bitmap = logoBitmap,
@@ -195,20 +192,6 @@ fun SettingsScreen(navController: NavController) {
                                 Icon(Icons.Default.ExitToApp, null); Spacer(Modifier.width(8.dp)); Text("Cerrar sesión")
             }
 
-            HorizontalDivider()
-            // Créditos
-            Column(
-                Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text("powered by Nathanael Pacheco", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                Text(
-                    "Contáctanos al 986 110 7921 para desarrollo de sistemas a tu medida.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                )
-            }
             Spacer(Modifier.height(24.dp))
         }
     }

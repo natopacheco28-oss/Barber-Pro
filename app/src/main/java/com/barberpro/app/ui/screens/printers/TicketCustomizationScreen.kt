@@ -29,11 +29,15 @@ import com.barberpro.app.printer.PrinterManager
 import com.barberpro.app.printer.TicketPrinter
 import com.barberpro.app.ui.components.TopBar
 import com.barberpro.app.util.CurrencyFmt
+import com.barberpro.app.util.DateUtils
 import com.barberpro.app.util.LogoStore
 import com.barberpro.app.util.TicketOptions
 import com.barberpro.app.util.TicketPrefs
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -57,6 +61,10 @@ fun TicketCustomizationScreen(navController: NavController) {
 
     val b = business ?: BusinessEntity()
     val o = opts ?: TicketOptions()
+
+    // Fecha y hora reales para la vista previa y el ticket de prueba.
+    val today = remember { DateUtils.today() }
+    val nowTime = remember { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()) }
 
     val logoBitmap = remember(b.logoPath) { LogoStore.loadScaled(b.logoPath, maxPx = 512) }
 
@@ -114,8 +122,10 @@ fun TicketCustomizationScreen(navController: NavController) {
                     if (b.phone.isNotBlank()) Text("Tel: ${b.phone}", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                     if (o.headerNote.isNotBlank()) Text(o.headerNote, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                     HorizontalDivider()
-                    Text("Folio: BP-0001", fontFamily = FontFamily.Monospace)
-                    Text("Fecha: 04/12/2026  10:30 AM", fontFamily = FontFamily.Monospace)
+                    Text("COMPROBANTE", fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                    Text("Folio: V-00001", fontFamily = FontFamily.Monospace)
+                    Text("Fecha: ${DateUtils.formatDateShort(today)}", fontFamily = FontFamily.Monospace)
+                    Text("Hora: ${DateUtils.formatTime(nowTime)}", fontFamily = FontFamily.Monospace)
                     Text("Cliente: Juan Pérez", fontFamily = FontFamily.Monospace)
                     Text("Barbero: Carlos", fontFamily = FontFamily.Monospace)
                     HorizontalDivider()
@@ -173,7 +183,8 @@ fun TicketCustomizationScreen(navController: NavController) {
             OutlinedTextField(
                 value = o.footer,
                 onValueChange = { update(o.copy(footer = it)) },
-                label = { Text("Pie de ticket") },
+                label = { Text("Mensaje final del ticket") },
+                supportingText = { Text("Se imprime al final, después de los datos del negocio.") },
                 modifier = Modifier.fillMaxWidth()
             )
             OutlinedTextField(
@@ -245,9 +256,7 @@ fun TicketCustomizationScreen(navController: NavController) {
                         }
                         val ticket = TicketPrinter.load(context)
                         TicketPrinter.printHeader(pm, ticket)
-                        pm.printText("--------------------------------")
-                        pm.printText("Folio: BP-0001")
-                        pm.printText("Fecha: 04/12/2026  10:30 AM")
+                        TicketPrinter.printReceiptInfo(pm, "COMPROBANTE", "V-00001", today, nowTime)
                         pm.printText("Cliente: Juan Perez")
                         pm.printText("Barbero: Carlos")
                         pm.printText("--------------------------------")

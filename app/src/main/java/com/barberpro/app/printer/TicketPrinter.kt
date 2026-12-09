@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import com.barberpro.app.data.local.entities.BusinessEntity
 import com.barberpro.app.data.repository.BusinessRepository
+import com.barberpro.app.util.DateUtils
 import com.barberpro.app.util.LogoStore
 import com.barberpro.app.util.TicketOptions
 import com.barberpro.app.util.TicketPrefs
@@ -54,6 +55,30 @@ object TicketPrinter {
         b.email.trim().takeIf { it.isNotBlank() }?.let { pm.printText(it) }
         t.options.headerNote.trim().takeIf { it.isNotBlank() }?.let { pm.printText(it) }
         pm.alignCenter(false)
+    }
+
+    /**
+     * Bloque de identificación del comprobante: título, folio, fecha y hora.
+     * La fecha y la hora siempre salen en formato 12 h (ej. 6:05 PM) y el
+     * folio es corto, nunca una fecha completa.
+     */
+    suspend fun printReceiptInfo(
+        pm: PrinterManager,
+        title: String,
+        folio: String,
+        date: String,
+        time: String
+    ) {
+        pm.printText("--------------------------------")
+        pm.alignCenter(true)
+        pm.bold(true)
+        pm.printText(title)
+        pm.bold(false)
+        pm.alignCenter(false)
+        folio.trim().takeIf { it.isNotBlank() }?.let { pm.printText("Folio: $it") }
+        pm.printText("Fecha: ${DateUtils.formatDateShort(date)}")
+        pm.printText("Hora: ${DateUtils.formatTime(time)}")
+        pm.printText("--------------------------------")
     }
 
     /** Pie: datos reales del negocio y el mensaje final configurado. */
