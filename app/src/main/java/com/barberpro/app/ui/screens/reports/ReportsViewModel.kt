@@ -72,6 +72,13 @@ class ReportsViewModel(app: Application) : AndroidViewModel(app) {
     val services: StateFlow<List<ServiceEntity>> = _services
     val barbers: StateFlow<List<BarberEntity>> = _barbers
 
+    // IMPORTANTE: estos flujos se declaran ANTES del bloque init.
+    // El init los usa de inmediato (viewModelScope corre en Main.immediate);
+    // si se declararan después, valdrían null y la app se cerraba al abrir Reportes.
+    val todayTotal = MutableStateFlow(0.0)
+    val weekTotal = MutableStateFlow(0.0)
+    val monthTotal = MutableStateFlow(0.0)
+
     init {
         viewModelScope.launch {
             serviceRepo.getAll().collect { _services.value = it }
@@ -91,10 +98,6 @@ class ReportsViewModel(app: Application) : AndroidViewModel(app) {
             _period.collect { p -> loadPeriod(p) }
         }
     }
-
-    val todayTotal = MutableStateFlow(0.0)
-    val weekTotal = MutableStateFlow(0.0)
-    val monthTotal = MutableStateFlow(0.0)
 
     private suspend fun loadPeriod(p: ReportPeriod) {
         val (from, to) = rangeFor(p)

@@ -2,11 +2,57 @@ package com.barberpro.app.util
 
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 
 object DateUtils {
+
+    /**
+     * Lee una hora escrita por el usuario y la convierte a minutos desde
+     * medianoche. Acepta "09:30", "9:30", "0930", "9", "9am", "09:00 pm",
+     * "2:00 p.m.".
+     *
+     * Devuelve null si el texto no es una hora válida. Nunca lanza excepción.
+     */
+    fun parseTime(time: String): Int? {
+        var text = time.trim().lowercase(Locale.ROOT)
+        if (text.isBlank()) return null
+        // Quita "a. m.", "p. m.", "am", "pm" y lo recuerda.
+        val hasAm = Regex("a\\.?\\s*m\\.?$").containsMatchIn(text)
+        val hasPm = Regex("p\\.?\\s*m\\.?$").containsMatchIn(text)
+        text = text
+            .replace(Regex("a\\.?\\s*m\\.?$"), "")
+            .replace(Regex("p\\.?\\s*m\\.?$"), "")
+            .trim()
+        val parts = text.split(":", ".", " ", "-").filter { it.isNotBlank() }
+        if (parts.isEmpty() || parts.size > 2) return null
+        var hour = parts[0].toIntOrNull() ?: return null
+        val minute = if (parts.size == 2) (parts[1].toIntOrNull() ?: return null) else 0
+        if (hasAm || hasPm) {
+            if (hour !in 1..12) return null
+            hour = when {
+                hasAm && hour == 12 -> 0
+                hasPm && hour != 12 -> hour + 12
+                else -> hour
+            }
+        }
+        if (hour !in 0..23 || minute !in 0..59) return null
+        return hour * 60 + minute
+    }
+
+    /** true si el texto es una hora válida (formato 24 h o con am/pm). */
+    fun isValidTime(time: String): Boolean = parseTime(time) != null
+
+    /** Devuelve la hora en formato HH:mm, o null si no es válida. */
+    fun normalizeTime(time: String): String? = parseTime(time)?.let { minutesToTime(it) }
+
+    /** true si el texto es una fecha válida yyyy-MM-dd. */
+    fun isValidDate(date: String): Boolean = try {
+        LocalDate.parse(date.trim())
+        true
+    } catch (e: Exception) {
+        false
+    }
+
     fun today(): String = LocalDate.now().toString()
 
     fun formatDate(date: String): String {
@@ -19,24 +65,22 @@ object DateUtils {
 
     fun formatTime(time: String): String = time
 
+    /**
+     * Suma minutos a una hora. Si la hora no es válida, devuelve el texto
+     * original en lugar de cerrar la app.
+     */
     fun addMinutes(time: String, minutes: Int): String {
-        val parts = time.split(":")
-        val h = parts[0].toInt()
-        val m = parts[1].toInt()
-        val total = h * 60 + m + minutes
-        val nh = (total / 60) % 24
-        val nm = total % 60
-        return String.format("%02d:%02d", nh, nm)
+        val base = parseTime(time) ?: return time
+        return minutesToTime(base + minutes)
     }
 
-    fun timeToMinutes(time: String): Int {
-        val parts = time.split(":")
-        return parts[0].toInt() * 60 + parts[1].toInt()
-    }
+    /** Minutos desde medianoche. Devuelve 0 si el texto no es una hora válida. */
+    fun timeToMinutes(time: String): Int = parseTime(time) ?: 0
 
     fun minutesToTime(mins: Int): String {
-        val h = (mins / 60) % 24
-        val m = mins % 60
+        val total = ((mins % 1440) + 1440) % 1440
+        val h = total / 60
+        val m = total % 60
         return String.format("%02d:%02d", h, m)
     }
 

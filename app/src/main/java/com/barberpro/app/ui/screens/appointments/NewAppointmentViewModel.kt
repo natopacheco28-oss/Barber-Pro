@@ -83,9 +83,21 @@ class NewAppointmentViewModel(app: Application) : AndroidViewModel(app) {
             error.value = "La duración de la cita debe ser mayor a 0"
             return false
         }
+        // Valida fecha y hora ANTES de calcular el fin: un texto inválido
+        // (por ejemplo "02 pm") ya no debe cerrar la app.
+        val dateText = date.value.trim()
+        if (!DateUtils.isValidDate(dateText)) {
+            error.value = "La fecha no es válida. Usa el formato AAAA-MM-DD (ejemplo: 2026-12-08)"
+            return false
+        }
+        val startText = DateUtils.normalizeTime(startTime.value)
+        if (startText == null) {
+            error.value = "La hora no es válida. Usa el formato HH:mm de 24 horas (ejemplo: 09:30)"
+            return false
+        }
         val ids = selectedServiceIds.value.joinToString(",")
-        val endTime = DateUtils.addMinutes(startTime.value, duration)
-        val conflicts = apptRepo.findConflicts(bid, date.value, startTime.value, endTime)
+        val endTime = DateUtils.addMinutes(startText, duration)
+        val conflicts = apptRepo.findConflicts(bid, dateText, startText, endTime)
         if (conflicts.isNotEmpty()) {
             error.value = "El barbero ya tiene una cita en ese horario"
             return false
@@ -95,8 +107,8 @@ class NewAppointmentViewModel(app: Application) : AndroidViewModel(app) {
                 clientId = cid,
                 barberId = bid,
                 serviceIds = ids,
-                date = date.value,
-                startTime = startTime.value,
+                date = dateText,
+                startTime = startText,
                 endTime = endTime,
                 durationMinutes = duration,
                 price = totalPrice,
@@ -113,7 +125,7 @@ class NewAppointmentViewModel(app: Application) : AndroidViewModel(app) {
         NotificationHelper.showInfo(
             context,
             "Cita registrada",
-            "$clientName · ${date.value} ${startTime.value}",
+            "$clientName · $dateText $startText",
             appointmentId = newId,
             type = "APPOINTMENT"
         )
@@ -121,7 +133,7 @@ class NewAppointmentViewModel(app: Application) : AndroidViewModel(app) {
         if (settings.enabled) {
             ReminderScheduler.schedule(
                 context, newId, clientName, serviceNames,
-                date.value, startTime.value, settings.minutesBefore
+                dateText, startText, settings.minutesBefore
             )
         }
         error.value = null

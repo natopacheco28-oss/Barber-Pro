@@ -107,7 +107,21 @@ fun NewAppointmentScreen(navController: NavController) {
                 }
             }
 
-            Button(onClick = { scope.launch { if (vm.save()) navController.popBackStack() } }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+            Button(
+                onClick = {
+                    scope.launch {
+                        // Red de seguridad: un dato raro nunca debe cerrar la app.
+                        val saved = try {
+                            vm.save()
+                        } catch (e: Exception) {
+                            vm.error.value = "No se pudo guardar la cita: ${e.message ?: "error desconocido"}"
+                            false
+                        }
+                        if (saved) navController.popBackStack()
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().height(52.dp)
+            ) {
                 Text("Guardar cita")
             }
             Spacer(Modifier.height(24.dp))
