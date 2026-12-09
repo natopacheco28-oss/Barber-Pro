@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import com.barberpro.app.printer.PrinterCharset
 import com.barberpro.app.printer.PrinterDevice
 import com.barberpro.app.printer.PrinterManager
 import com.barberpro.app.printer.TicketPrinter
@@ -30,6 +31,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PrinterSettingsScreen(navController: NavController) {
     val context = LocalContext.current
@@ -44,6 +46,7 @@ fun PrinterSettingsScreen(navController: NavController) {
     var connectingTo by remember { mutableStateOf<String?>(null) }
     var connectedTo by remember { mutableStateOf<PrinterDevice?>(null) }
     var status by remember { mutableStateOf("Sin conexión") }
+    var charset by remember { mutableStateOf(pm.charset) }
     var message by remember { mutableStateOf<String?>(null) }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(message) { message?.let { snackbar.showSnackbar(it); message = null } }
@@ -244,6 +247,33 @@ fun PrinterSettingsScreen(navController: NavController) {
                 }
                 discovered.forEach { d ->
                     DeviceRow(d, connectingTo == d.address, connectedTo?.address == d.address) { connectTo(d) }
+                }
+            }
+
+            HorizontalDivider()
+
+            // Codificación del texto: corrige los acentos y la ñ en la nota.
+            Text(
+                "Acentos y símbolos",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                "Si las letras con acento (á, é, í, ó, ú, ñ) salen raras al imprimir, cambia la codificación y prueba de nuevo.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PrinterCharset.values().forEach { c ->
+                    FilterChip(
+                        selected = charset == c,
+                        onClick = {
+                            charset = c
+                            pm.charset = c
+                            message = "Codificación: ${c.label}"
+                        },
+                        label = { Text(c.label) }
+                    )
                 }
             }
 

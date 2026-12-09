@@ -49,7 +49,15 @@ class QuickAttentionViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val searchQuery = MutableStateFlow("")
-    val selectedClientId = mutableStateOf<Long?>(null)
+    val selectedClientId = MutableStateFlow<Long?>(null)
+
+    /** Cobro sin cliente registrado: público general o nombre escrito. */
+    val walkIn = MutableStateFlow(false)
+    val walkInName = MutableStateFlow("")
+
+    /** Con cuánto pagó el cliente en efectivo; vacío = pago exacto. */
+    val cashReceived = MutableStateFlow("")
+
     val selectedServiceIds = mutableStateOf<Set<Long>>(emptySet())
     val selectedBarberId = mutableStateOf<Long?>(null)
     val paymentMethod = mutableStateOf("Efectivo")
@@ -66,22 +74,89 @@ class QuickAttentionViewModel(app: Application) : AndroidViewModel(app) {
         val barberName: String,
         val total: Double,
         val method: String,
-        val pointsEarned: Int
+        val pointsEarned: Int,
+        val cashReceived: Double,
+        val change: Double
     )
 
     val receipt = mutableStateOf<Receipt?>(null)
 
-    val filteredClients: StateFlow<List<ClientEntity>> = searchQuery
-        .combine(clients) { q, list ->
-            if (q.isBlank()) list
-            else list.filter {
-                it.fullName.contains(q, true) || it.phone.contains(q, true)
+    /**
+     * Sugerencias de clientes: solo aparecen cuando la persona escribe algo y
+     * todavía no eligió a nadie. Nunca se muestra la lista completa.
+     */
+    val filteredClients: StateFlow<List<ClientEntity>> =
+        combine(searchQuery, clients, selectedClientId, walkIn) { q, list, selected, isWalkIn ->
+            val term = q.trim()
+            if (isWalkIn || selected != null || term.isBlank()) {
+                emptyList()
+            } else {
+                list.asSequence()
+                    .filter { it.fullName.contains(term, true) || it.phone.contains(term, true) }
+                    .sortedBy {
+                        when {
+                            it.fullName.startsWith(term, true) -> 0
+                            it.phone.startsWith(term) -> 1
+                            else -> 2
+                        }
+                    }
+                    .take(5)
+                    .toList()
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    /** Resalta cliente por búsqueda sin selección explícita si solo queda 1. */
-    fun selectClient(id: Long) { selectedClientId.value = id; error.value = null }
+    /** El cliente cambió de nombre al editar: ya no está seleccionado. */
+    fun onSearchChange(text: String) {
+        searchQuery.value = text
+        selectedClientId.value = null
+        error.value = null
+    }
+
+    fun selectClient(client: ClientEntity) {
+        selectedClientId.value = client.id
+        searchQuery.value = client.fullName
+        walkIn.value = false
+        walkInName.value = ""
+        error.value = null
+    }
+
+    fun setWalkIn(enabled: Boolean) {
+        walkIn.value = enabled
+        if (enabled) {
+            selectedClientId.value = null
+            searchQuery.value = ""
+        } else {
+            walkInName.value = ""
+        }
+        error.value = null
+    }
+
+    fun clearClient() {
+        selectedClientId.value = null
+        searchQuery.value = ""
+        walkInName.value = ""
+        error.value = null
+    }
+
+    /** Nombre con el que se registra un cobro sin cliente registrado. */
+    val walkInLabel: String
+        get() = walkInName.value.trim().ifBlank { "Cliente no registrado" }
+
+    /** Monto recibido en efectivo (null si no se capturó). */
+    val receivedAmount: Double?
+        get() = cashReceived.value.trim().toDoubleOrNull()
+
+    /** Cambio a devolver; 0 si no aplica o faltó capturar el monto. */
+    val changeAmount: Double
+        get() {
+            val received = receivedAmount ?: return 0.0
+            return (received - totalPrice).coerceAtLeast(0.0)
+        }
+
+    /** true si el monto capturado no alcanza para cubrir el total. */
+    val receivedIsShort: Boolean
+        get() = receivedAmount?.let { it < totalPrice } == true
 
     fun toggleService(id: Long) {
         val cur = selectedServiceIds.value.toMutableSet()
@@ -116,37 +191,62 @@ class QuickAttentionViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun confirm(onDone: () -> Unit) {
         if (processing.value) return
-        val cid = selectedClientId.value ?: run { error.value = "Selecciona o registra un cliente"; return }
         val bid = selectedBarberId.value ?: run { error.value = "Selecciona un barbero"; return }
         if (selectedServiceIds.value.isEmpty()) { error.value = "Selecciona al menos un servicio"; return }
         val total = totalPrice
         if (total <= 0) { error.value = "El total debe ser mayor a 0"; return }
 
+        // Cliente registrado O cobro sin registro (público general).
+        val cid = selectedClientId.value
+        if (cid == null && !walkIn.value) {
+            error.value = "Elige un cliente de las sugerencias o activa “Cliente no registrado”"
+            return
+        }
+
+        // Efectivo: se captura con cuánto pagó para calcular el cambio.
+        val method = paymentMethod.value
+        var received = total
+        var change = 0.0
+        if (method == "Efectivo" && cashReceived.value.isNotBlank()) {
+            val r = cashReceived.value.trim().toDoubleOrNull()
+            if (r == null || r < total) {
+                error.value = "El monto recibido no alcanza para cubrir el total"
+                return
+            }
+            received = r
+            change = r - total
+            if (change < 0.005) change = 0.0
+        }
+
         processing.value = true
         viewModelScope.launch {
             try {
-                val client = clientRepo.getById(cid)
+                val client = cid?.let { clientRepo.getById(it) }
                 val serviceList = services.value.filter { it.id in selectedServiceIds.value }
                 val barber = barberRepo.getById(bid)
                 val duration = totalDuration
                 val now = DateUtils.today()
                 val start = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+                val clientName = client?.fullName ?: walkInLabel
 
-                // 1) Cita finalizada (registro de la visita)
-                val apptId = apptRepo.insert(
-                    AppointmentEntity(
-                        clientId = cid,
-                        barberId = bid,
-                        serviceIds = selectedServiceIds.value.joinToString(","),
-                        date = now,
-                        startTime = start,
-                        endTime = DateUtils.addMinutes(start, duration),
-                        durationMinutes = duration,
-                        price = total,
-                        status = "FINISHED",
-                        observations = "Atención rápida"
+                // 1) Cita finalizada (registro de la visita). Sin cliente
+                // registrado no se crea cita: la venta queda como público general.
+                val apptId: Long? = if (cid != null) {
+                    apptRepo.insert(
+                        AppointmentEntity(
+                            clientId = cid,
+                            barberId = bid,
+                            serviceIds = selectedServiceIds.value.joinToString(","),
+                            date = now,
+                            startTime = start,
+                            endTime = DateUtils.addMinutes(start, duration),
+                            durationMinutes = duration,
+                            price = total,
+                            status = "FINISHED",
+                            observations = "Atención rápida"
+                        )
                     )
-                )
+                } else null
 
                 // 2) Fidelidad: visita + puntos (una sola vez, aquí)
                 var pointsEarned = 0
@@ -177,7 +277,7 @@ class QuickAttentionViewModel(app: Application) : AndroidViewModel(app) {
                         items = items,
                         subtotal = total,
                         total = total,
-                        paymentMethods = "${paymentMethod.value}:$total",
+                        paymentMethods = "${method}:$total",
                         pointsEarned = pointsEarned,
                         folio = folio
                     )
@@ -200,7 +300,7 @@ class QuickAttentionViewModel(app: Application) : AndroidViewModel(app) {
 
                 NotificationHelper.log(
                     getApplication<Application>(), "APPOINTMENT",
-                    "Atención rápida: ${client?.fullName ?: "Cliente"}",
+                    "Atención rápida: $clientName",
                     "$items · ${com.barberpro.app.util.CurrencyFmt.format(total)}",
                     appointmentId = apptId, clientId = cid
                 )
@@ -209,12 +309,14 @@ class QuickAttentionViewModel(app: Application) : AndroidViewModel(app) {
                     folio = folio,
                     date = now,
                     time = start,
-                    clientName = client?.fullName ?: "Cliente",
+                    clientName = clientName,
                     serviceNames = items,
                     barberName = barber?.name ?: "",
                     total = total,
-                    method = paymentMethod.value,
-                    pointsEarned = pointsEarned
+                    method = method,
+                    pointsEarned = pointsEarned,
+                    cashReceived = received,
+                    change = change
                 )
                 error.value = null
                 onDone()
@@ -232,6 +334,10 @@ class QuickAttentionViewModel(app: Application) : AndroidViewModel(app) {
         selectedServiceIds.value = emptySet()
         selectedBarberId.value = null
         searchQuery.value = ""
+        walkIn.value = false
+        walkInName.value = ""
+        cashReceived.value = ""
+        paymentMethod.value = "Efectivo"
         receipt.value = null
         error.value = null
     }

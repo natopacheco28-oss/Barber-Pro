@@ -32,6 +32,7 @@ class NewAppointmentViewModel(app: Application) : AndroidViewModel(app) {
     val barbers = MutableStateFlow<List<com.barberpro.app.data.local.entities.BarberEntity>>(emptyList())
 
     val selectedClientId = mutableStateOf<Long?>(null)
+    val clientQuery = MutableStateFlow("")
     val selectedServiceIds = mutableStateOf<Set<Long>>(emptySet())
     val selectedBarberId = mutableStateOf<Long?>(null)
     val date = mutableStateOf(DateUtils.today())
@@ -39,6 +40,37 @@ class NewAppointmentViewModel(app: Application) : AndroidViewModel(app) {
     val observations = mutableStateOf("")
     val discount = mutableStateOf("0")
     val error = mutableStateOf<String?>(null)
+
+    /**
+     * Sugerencias de clientes: solo aparecen mientras se escribe un nombre o
+     * teléfono. No se despliega la lista completa de clientes registrados.
+     */
+    val clientSuggestions: StateFlow<List<ClientEntity>> =
+        combine(clientQuery, clients) { q, list ->
+            val term = q.trim()
+            if (term.isBlank()) {
+                emptyList()
+            } else {
+                list.asSequence()
+                    .filter { it.fullName.contains(term, true) || it.phone.contains(term, true) }
+                    .sortedBy { if (it.fullName.startsWith(term, true)) 0 else 1 }
+                    .take(5)
+                    .toList()
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun onClientQueryChange(text: String) {
+        clientQuery.value = text
+        selectedClientId.value = null
+        error.value = null
+    }
+
+    fun selectClient(client: ClientEntity) {
+        selectedClientId.value = client.id
+        clientQuery.value = client.fullName
+        error.value = null
+    }
 
     /** Duración predeterminada de Ajustes (respaldo cuando un servicio no define duración válida). */
     private var defaultDuration: Int = 30

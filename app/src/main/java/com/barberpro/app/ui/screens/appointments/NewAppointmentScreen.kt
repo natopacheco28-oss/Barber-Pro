@@ -5,8 +5,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddCircleOutline
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -15,6 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import com.barberpro.app.ui.components.InitialsAvatar
 import com.barberpro.app.ui.components.TopBar
 import com.barberpro.app.util.CurrencyFmt
 import kotlinx.coroutines.launch
@@ -37,19 +40,47 @@ fun NewAppointmentScreen(navController: NavController) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Client selector
+            // Selector de cliente: sugerencias al escribir, sin lista completa.
             Text("Cliente", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-            var clientExpanded by remember { mutableStateOf(false) }
-            ExposedDropdownMenuBox(expanded = clientExpanded, onExpandedChange = { clientExpanded = it }) {
-                OutlinedTextField(
-                    value = clients.firstOrNull { it.id == vm.selectedClientId.value }?.fullName ?: "",
-                    onValueChange = {}, readOnly = true, label = { Text("Seleccionar cliente") },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = clientExpanded) },
-                    modifier = Modifier.menuAnchor().fillMaxWidth()
-                )
-                ExposedDropdownMenu(expanded = clientExpanded, onDismissRequest = { clientExpanded = false }) {
-                    clients.forEach { c ->
-                        DropdownMenuItem(text = { Text(c.fullName) }, onClick = { vm.selectedClientId.value = c.id; clientExpanded = false })
+            val clientQuery by vm.clientQuery.collectAsState()
+            val clientSuggestions by vm.clientSuggestions.collectAsState()
+            val selectedClient = clients.firstOrNull { it.id == vm.selectedClientId.value }
+            OutlinedTextField(
+                value = selectedClient?.fullName ?: clientQuery,
+                onValueChange = { vm.onClientQueryChange(it) },
+                label = { Text("Escribe el nombre o teléfono") },
+                leadingIcon = { Icon(Icons.Default.Search, null) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text(
+                when {
+                    selectedClient != null -> "Cliente: ${selectedClient.fullName}"
+                    clientQuery.isNotBlank() && clientSuggestions.isEmpty() ->
+                        "Sin coincidencias. Regístralo primero desde Clientes."
+                    else -> "Las coincidencias aparecen mientras escribes."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = if (selectedClient != null) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            clientSuggestions.forEach { c ->
+                Card(
+                    onClick = { vm.selectClient(c) },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        InitialsAvatar(c.fullName)
+                        Column(Modifier.weight(1f)) {
+                            Text(c.fullName, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                c.phone.ifBlank { "Sin teléfono" },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(Icons.Default.AddCircleOutline, null, tint = MaterialTheme.colorScheme.primary)
                     }
                 }
             }

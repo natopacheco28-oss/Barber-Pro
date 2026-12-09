@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -15,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
@@ -34,12 +36,17 @@ fun QuickAttentionScreen(navController: NavController) {
     val scope = rememberCoroutineScope()
     val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val clients by vm.filteredClients.collectAsState()
+    val allClients by vm.clients.collectAsState()
     val services by vm.services.collectAsState()
     val barbers by vm.barbers.collectAsState()
     val receipt by vm.receipt
     val error by vm.error
     val processing by vm.processing
     val searchQuery by vm.searchQuery.collectAsState()
+    val selectedClientId by vm.selectedClientId.collectAsState()
+    val walkIn by vm.walkIn.collectAsState()
+    val walkInName by vm.walkInName.collectAsState()
+    val cashReceived by vm.cashReceived.collectAsState()
     var servicesExpanded by remember { mutableStateOf(false) }
 
     // ── Estado final: comprobante ──
@@ -77,6 +84,10 @@ fun QuickAttentionScreen(navController: NavController) {
                         ReceiptRow("Servicio", r.serviceNames)
                         if (r.barberName.isNotBlank()) ReceiptRow("Barbero", r.barberName)
                         ReceiptRow("Método", r.method)
+                        if (r.method == "Efectivo" && r.cashReceived > 0) {
+                            ReceiptRow("Recibido", CurrencyFmt.format(r.cashReceived))
+                            ReceiptRow("Cambio", CurrencyFmt.format(r.change))
+                        }
                         HorizontalDivider()
                         Text(
                             CurrencyFmt.format(r.total),
@@ -123,33 +134,67 @@ fun QuickAttentionScreen(navController: NavController) {
             Modifier.fillMaxSize().padding(padding).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Paso 1: cliente
+            // Paso 1: cliente. Las sugerencias aparecen al escribir; nunca se
+            // despliega la lista completa de clientes registrados.
             item {
+                val selectedClient = allClients.firstOrNull { it.id == selectedClientId }
                 SectionHeader("1 · Cliente")
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { vm.searchQuery.value = it },
-                    label = { Text("Buscar por nombre o teléfono") },
-                    leadingIcon = { Icon(Icons.Default.Search, null) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                if (!walkIn) {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { vm.onSearchChange(it) },
+                        label = { Text("Escribe el nombre o teléfono") },
+                        leadingIcon = { Icon(Icons.Default.Search, null) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        when {
+                            selectedClient != null -> "Cliente registrado: ${selectedClient.fullName}"
+                            searchQuery.isNotBlank() && clients.isEmpty() ->
+                                "Sin coincidencias. Activa “Cliente no registrado” para cobrar así."
+                            else -> "Las coincidencias aparecen mientras escribes."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (selectedClient != null) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Cliente no registrado", fontWeight = FontWeight.Medium)
+                        Text(
+                            "Cobra sin darlo de alta",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(checked = walkIn, onCheckedChange = { vm.setWalkIn(it) })
+                }
+                if (walkIn) {
+                    OutlinedTextField(
+                        value = walkInName,
+                        onValueChange = { vm.walkInName.value = it },
+                        label = { Text("Nombre (opcional)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
                 TextButton(onClick = { navController.navigate(com.barberpro.app.ui.navigation.Screen.NewClient.route) }) {
                     Icon(Icons.Default.PersonAdd, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Registrar cliente nuevo")
                 }
             }
-            if (searchQuery.isNotBlank() || vm.selectedClientId.value == null) {
-                items(clients.take(6), key = { "c${it.id}" }) { c ->
-                    val selected = vm.selectedClientId.value == c.id
+            if (!walkIn && searchQuery.isNotBlank()) {
+                items(clients, key = { "c${it.id}" }) { c ->
                     Card(
-                        onClick = { vm.selectClient(c.id) },
+                        onClick = { vm.selectClient(c) },
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surface
-                        )
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                     ) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             InitialsAvatar(c.fullName)
@@ -157,7 +202,7 @@ fun QuickAttentionScreen(navController: NavController) {
                                 Text(c.fullName, fontWeight = FontWeight.SemiBold)
                                 Text(c.phone.ifBlank { "Sin teléfono" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            if (selected) Icon(Icons.Default.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
+                            Icon(Icons.Default.AddCircleOutline, null, tint = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
@@ -283,6 +328,28 @@ fun QuickAttentionScreen(navController: NavController) {
                                 )
                             }
                         }
+                        if (vm.paymentMethod.value == "Efectivo") {
+                            OutlinedTextField(
+                                value = cashReceived,
+                                onValueChange = { text ->
+                                    // Solo números y un punto decimal.
+                                    vm.cashReceived.value = text.filter { it.isDigit() || it == '.' }
+                                },
+                                label = { Text("¿Con cuánto pagó?") },
+                                prefix = { Text("$") },
+                                singleLine = true,
+                                isError = vm.receivedIsShort,
+                                supportingText = {
+                                    when {
+                                        vm.receivedIsShort -> Text("No alcanza para cubrir ${CurrencyFmt.format(vm.totalPrice)}")
+                                        vm.receivedAmount != null -> Text("Cambio: ${CurrencyFmt.format(vm.changeAmount)}")
+                                        else -> Text("Opcional: escribe el monto para calcular el cambio")
+                                    }
+                                },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
                 }
             }
@@ -339,7 +406,11 @@ private suspend fun printReceipt(context: android.content.Context, r: QuickAtten
     pm.printText("Metodo: ${r.method}")
     pm.printText("--------------------------------")
     pm.bold(true)
-    pm.printText("TOTAL: ${"%.2f".format(r.total)}")
+    pm.printText("TOTAL: ${CurrencyFmt.format(r.total)}")
+    if (r.method == "Efectivo" && r.cashReceived > 0) {
+        pm.printText("Recibido: ${CurrencyFmt.format(r.cashReceived)}")
+        pm.printText("Cambio: ${CurrencyFmt.format(r.change)}")
+    }
     pm.bold(false)
     if (r.pointsEarned > 0) pm.printText("Puntos: +${r.pointsEarned}")
     TicketPrinter.printFooter(pm, ticket)

@@ -17,6 +17,8 @@ import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.OutputStream
+import java.nio.charset.Charset
+import java.text.Normalizer
 import java.util.UUID
 
 /** Dispositivo Bluetooth visible para la UI. */
@@ -25,6 +27,51 @@ data class PrinterDevice(
     val address: String,
     val bonded: Boolean
 )
+
+/**
+ * Codificación de texto de las impresoras ESC/POS.
+ *
+ * La mayoría de las impresoras térmicas no interpretan UTF-8: el texto con
+ * acentos, ñ o signos de apertura sale distorsionado. CP850 es la página de
+ * códigos que cubre todo el español (á é í ó ú ü ñ Ñ ¿ ¡) y es la opción
+ * predeterminada. Si un modelo no la respeta, se puede cambiar aquí.
+ */
+enum class PrinterCharset(
+    val label: String,
+    /** Número de página de códigos ESC t; null = enviar el texto tal cual. */
+    val codePage: Int?
+) {
+    CP850("Español · CP850", 2),
+    CP858("Español € · CP858", 19),
+    CP437("EE. UU. · CP437", 0),
+    WPC1252("Windows · WPC1252", 16),
+    UTF8("UTF-8 (sin conversión)", null);
+
+    val javaCharset: Charset
+        get() = when (this) {
+            CP850 -> charsetOr("IBM850", "Cp850", "cp850")
+            CP858 -> charsetOr("IBM858", "Cp858", "cp858")
+            CP437 -> charsetOr("IBM437", "Cp437", "cp437")
+            WPC1252 -> charsetOr("windows-1252", "Cp1252")
+            UTF8 -> Charsets.UTF_8
+        }
+
+    companion object {
+        fun fromName(name: String?): PrinterCharset =
+            values().firstOrNull { it.name == name } ?: CP850
+
+        private fun charsetOr(vararg names: String): Charset {
+            for (name in names) {
+                try {
+                    return Charset.forName(name)
+                } catch (_: Exception) {
+                    // Prueba el siguiente alias.
+                }
+            }
+            return Charset.forName("ISO-8859-1")
+        }
+    }
+}
 
 /**
  * Gestor de impresoras térmicas Bluetooth ESC/POS (58 mm / 80 mm).
@@ -41,6 +88,7 @@ class PrinterManager(private val context: Context) {
         private const val PREFS = "printer_prefs"
         private const val KEY_ADDRESS = "last_printer_address"
         private const val KEY_NAME = "last_printer_name"
+        private const val KEY_CHARSET = "printer_charset"
 
         /** Permisos que la pantalla debe solicitar antes de buscar/conectar. */
         fun requiredPermissions(): Array<String> =
@@ -79,6 +127,13 @@ class PrinterManager(private val context: Context) {
     // ---------- Última impresora utilizada ----------
 
     private val prefs get() = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** Codificación activa para el texto de los tickets. */
+    var charset: PrinterCharset
+        get() = PrinterCharset.fromName(prefs.getString(KEY_CHARSET, null))
+        set(value) {
+            prefs.edit().putString(KEY_CHARSET, value.name).apply()
+        }
 
     fun lastPrinter(): PrinterDevice? {
         val addr = prefs.getString(KEY_ADDRESS, null) ?: return null
@@ -255,16 +310,57 @@ class PrinterManager(private val context: Context) {
     }
 
     suspend fun printText(text: String): Boolean =
-        printBytes((text + "\n").toByteArray(Charsets.UTF_8))
+        printBytes(encodeText(text) + byteArrayOf(0x0A.toByte()))
+
+    /**
+     * Convierte el texto a los bytes que entiende la impresora.
+     *
+     * - Normaliza a NFC para que "ñ" y las vocales acentuadas sean un solo
+     *   carácter (las impresoras no manejan acentos combinados).
+     * - Cambia comillas tipográficas, guiones largos y puntos suspensivos por
+     *   sus equivalentes ASCII, que sí existen en todas las páginas de códigos.
+     * - Codifica con la página seleccionada; lo que no exista se sustituye
+     *   por "?", nunca rompe la impresión.
+     */
+    private fun encodeText(text: String): ByteArray {
+        val normalized = Normalizer.normalize(sanitizeText(text), Normalizer.Form.NFC)
+        return try {
+            normalized.toByteArray(charset.javaCharset)
+        } catch (e: Exception) {
+            normalized.toByteArray(Charsets.US_ASCII)
+        }
+    }
+
+    /** Reemplaza caracteres “bonitos” que las impresoras térmicas no tienen. */
+    private fun sanitizeText(text: String): String = buildString(text.length) {
+        for (ch in text) {
+            when (ch) {
+                '\u00A0', '\u2007', '\u202F' -> append(' ')
+                '“', '”', '„', '«', '»' -> append('"')
+                '‘', '’', '‚' -> append('\'')
+                '–', '—', '−', '•' -> append('-')
+                '…' -> append("...")
+                '\t' -> append(' ')
+                '\r' -> Unit
+                else -> if (ch.code >= 32 || ch == '\n') append(ch)
+            }
+        }
+    }
 
     suspend fun feed(lines: Int = 3): Boolean =
         printBytes(ByteArray(lines.coerceIn(0, 20)) { 0x0A.toByte() })
 
     suspend fun cut(): Boolean = printBytes(byteArrayOf(0x1D, 0x56, 0x00))
 
-    /** Reinicia la impresora y alinea (true = centrado). */
-    suspend fun init(center: Boolean = true): Boolean =
-        printBytes(byteArrayOf(0x1B, 0x40, 0x1B, 0x61, if (center) 0x01 else 0x00))
+    /** Reinicia la impresora, selecciona la página de códigos y alinea. */
+    suspend fun init(center: Boolean = true): Boolean {
+        val reset = byteArrayOf(0x1B, 0x40)
+        val codePage = charset.codePage?.let {
+            byteArrayOf(0x1B, 0x74, it.toByte())
+        } ?: ByteArray(0)
+        val align = byteArrayOf(0x1B, 0x61, if (center) 0x01 else 0x00)
+        return printBytes(reset + codePage + align)
+    }
 
     suspend fun alignCenter(center: Boolean): Boolean =
         printBytes(byteArrayOf(0x1B, 0x61, if (center) 0x01 else 0x00))
