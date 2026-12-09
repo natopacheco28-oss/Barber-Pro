@@ -30,6 +30,9 @@ object AuthManager {
     private val KEY_USER = stringPreferencesKey("username")
     private val KEY_HASH = stringPreferencesKey("pass_hash")
     private val KEY_SESSION = booleanPreferencesKey("session_active")
+    private val KEY_REMEMBER = booleanPreferencesKey("remember_credentials")
+    private val KEY_SAVED_USER = stringPreferencesKey("saved_user")
+    private val KEY_SAVED_PASS = stringPreferencesKey("saved_pass_encrypted")
 
     private fun sha256(input: String): String {
         val digest = MessageDigest.getInstance("SHA-256").digest((SALT + input).toByteArray(Charsets.UTF_8))
@@ -65,6 +68,48 @@ object AuthManager {
         context.authDataStore.edit { it[KEY_SESSION] = false }
     }
 
+    // ---------- Recordar usuario y contraseña ----------
+
+    /**
+     * Credenciales guardadas para precargar el formulario de acceso.
+     * Devuelve null si el usuario no las recordó o si ya no son válidas.
+     */
+    suspend fun rememberedCredentials(context: Context): Pair<String, String>? {
+        val data = context.authDataStore.data.first()
+        if (data[KEY_REMEMBER] != true) return null
+        val user = data[KEY_SAVED_USER] ?: return null
+        val pass = CredentialCipher.decrypt(data[KEY_SAVED_PASS]) ?: run {
+            clearRememberedCredentials(context)
+            return null
+        }
+        // Si las credenciales cambiaron, no precargar datos obsoletos.
+        if (!verify(context, user, pass)) {
+            clearRememberedCredentials(context)
+            return null
+        }
+        return user to pass
+    }
+
+    /** Guarda usuario y contraseña cifrada tras un inicio de sesión correcto. */
+    suspend fun rememberCredentials(context: Context, username: String, password: String): Boolean {
+        val encrypted = CredentialCipher.encrypt(password) ?: return false
+        context.authDataStore.edit {
+            it[KEY_REMEMBER] = true
+            it[KEY_SAVED_USER] = username.trim()
+            it[KEY_SAVED_PASS] = encrypted
+        }
+        return true
+    }
+
+    /** Deja de recordar las credenciales (casilla desmarcada). */
+    suspend fun clearRememberedCredentials(context: Context) {
+        context.authDataStore.edit {
+            it.remove(KEY_REMEMBER)
+            it.remove(KEY_SAVED_USER)
+            it.remove(KEY_SAVED_PASS)
+        }
+    }
+
     /** La contraseña maestra es solo para el desarrollador. */
     fun verifyMaster(password: String): Boolean = sha256(password) == MASTER_HASH
 
@@ -82,6 +127,9 @@ object AuthManager {
             it[KEY_USER] = user
             it[KEY_HASH] = sha256(newPassword)
             it[KEY_SESSION] = true
+            it.remove(KEY_REMEMBER)
+            it.remove(KEY_SAVED_USER)
+            it.remove(KEY_SAVED_PASS)
         }
         return true
     }
@@ -93,6 +141,9 @@ object AuthManager {
             it.remove(KEY_USER)
             it.remove(KEY_HASH)
             it[KEY_SESSION] = true
+            it.remove(KEY_REMEMBER)
+            it.remove(KEY_SAVED_USER)
+            it.remove(KEY_SAVED_PASS)
         }
         return true
     }
