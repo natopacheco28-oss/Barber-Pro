@@ -26,6 +26,7 @@ import com.barberpro.app.BarberProApp
 import com.barberpro.app.data.local.entities.BusinessEntity
 import com.barberpro.app.data.repository.BusinessRepository
 import com.barberpro.app.printer.PrinterManager
+import com.barberpro.app.printer.TicketPrinter
 import com.barberpro.app.ui.components.TopBar
 import com.barberpro.app.util.CurrencyFmt
 import com.barberpro.app.util.LogoStore
@@ -114,7 +115,7 @@ fun TicketCustomizationScreen(navController: NavController) {
                     if (o.headerNote.isNotBlank()) Text(o.headerNote, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                     HorizontalDivider()
                     Text("Folio: BP-0001", fontFamily = FontFamily.Monospace)
-                    Text("Fecha: 2026-12-04 10:30", fontFamily = FontFamily.Monospace)
+                    Text("Fecha: 04/12/2026  10:30 AM", fontFamily = FontFamily.Monospace)
                     Text("Cliente: Juan Pérez", fontFamily = FontFamily.Monospace)
                     Text("Barbero: Carlos", fontFamily = FontFamily.Monospace)
                     HorizontalDivider()
@@ -131,6 +132,12 @@ fun TicketCustomizationScreen(navController: NavController) {
                     )
                     HorizontalDivider()
                     Text("Método: Efectivo", fontFamily = FontFamily.Monospace)
+                    HorizontalDivider()
+                    Text(b.name.ifBlank { "Barber Pro" }, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                    if (b.address.isNotBlank()) Text(b.address, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+                    if (b.phone.isNotBlank()) Text("Tel: ${b.phone}", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+                    if (b.whatsapp.isNotBlank() && b.whatsapp != b.phone) Text("WhatsApp: ${b.whatsapp}", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+                    if (b.email.isNotBlank()) Text(b.email, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                     if (o.footer.isNotBlank()) Text(o.footer, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                 }
             }
@@ -236,20 +243,11 @@ fun TicketCustomizationScreen(navController: NavController) {
                             message = "Conecta una impresora primero (pantalla Impresoras)."
                             return@launch
                         }
-                        val widthDots = if (o.paperWidthMm == 58) 384 else 576
-                        // Texto a la izquierda; printLogo centra el logo y restaura la alineación.
-                        pm.init(center = false)
-                        if (o.showLogo && logoBitmap != null) {
-                            pm.printLogo(logoBitmap, widthDots)
-                        }
-                        pm.bold(true)
-                        pm.printText(b.name.ifBlank { "Barber Pro" })
-                        pm.bold(false)
-                        if (b.address.isNotBlank()) pm.printText(b.address)
-                        if (b.phone.isNotBlank()) pm.printText("Tel: ${b.phone}")
-                        if (o.headerNote.isNotBlank()) pm.printText(o.headerNote)
+                        val ticket = TicketPrinter.load(context)
+                        TicketPrinter.printHeader(pm, ticket)
                         pm.printText("--------------------------------")
                         pm.printText("Folio: BP-0001")
+                        pm.printText("Fecha: 04/12/2026  10:30 AM")
                         pm.printText("Cliente: Juan Perez")
                         pm.printText("Barbero: Carlos")
                         pm.printText("--------------------------------")
@@ -265,7 +263,7 @@ fun TicketCustomizationScreen(navController: NavController) {
                         pm.bold(false)
                         pm.printText("--------------------------------")
                         pm.printText("Metodo: Efectivo")
-                        if (o.footer.isNotBlank()) pm.printText(o.footer)
+                        TicketPrinter.printFooter(pm, ticket)
                         pm.feed(2)
                         pm.cut()
                         message = "Ticket de prueba enviado (${o.paperWidthMm} mm)"

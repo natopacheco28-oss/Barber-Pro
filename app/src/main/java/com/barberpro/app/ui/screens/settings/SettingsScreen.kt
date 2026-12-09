@@ -142,8 +142,20 @@ fun SettingsScreen(navController: NavController) {
                 supportingText = { Text("Se usa cuando un servicio no define duración. La cita dura la suma de sus servicios; no se agrega tiempo extra.") },
                 modifier = Modifier.fillMaxWidth()
             )
-            OutlinedTextField(value = vm.openTime.value, onValueChange = { vm.openTime.value = it }, label = { Text("Hora apertura (HH:mm)") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = vm.closeTime.value, onValueChange = { vm.closeTime.value = it }, label = { Text("Hora cierre (HH:mm)") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(
+                value = vm.openTime.value,
+                onValueChange = { vm.openTime.value = it },
+                label = { Text("Hora apertura (ej. 9:00 AM)") },
+                supportingText = { Text("Se guarda como ${com.barberpro.app.util.DateUtils.formatTime(vm.openTime.value)}") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = vm.closeTime.value,
+                onValueChange = { vm.closeTime.value = it },
+                label = { Text("Hora cierre (ej. 8:00 PM)") },
+                supportingText = { Text("Se guarda como ${com.barberpro.app.util.DateUtils.formatTime(vm.closeTime.value)}") },
+                modifier = Modifier.fillMaxWidth()
+            )
             OutlinedTextField(value = vm.workingDays.value, onValueChange = { vm.workingDays.value = it }, label = { Text("Días laborables (1=Lun..7=Dom)") }, modifier = Modifier.fillMaxWidth())
 
             Row(verticalAlignment = Alignment.CenterVertically) {

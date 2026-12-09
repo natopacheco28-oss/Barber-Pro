@@ -63,7 +63,24 @@ object DateUtils {
         } catch (e: Exception) { date }
     }
 
-    fun formatTime(time: String): String = time
+    /** Hora en formato 12 h, por ejemplo "6:05 PM". Si no es válida, devuelve el texto. */
+    fun formatTime(time: String): String {
+        val mins = parseTime(time) ?: return time
+        val h24 = mins / 60
+        val m = mins % 60
+        val h12 = when {
+            h24 == 0 -> 12
+            h24 > 12 -> h24 - 12
+            else -> h24
+        }
+        val suffix = if (h24 < 12) "AM" else "PM"
+        return String.format("%d:%02d %s", h12, m, suffix)
+    }
+
+    /** Fecha corta dd/MM/yyyy para tickets. */
+    fun formatDateShort(date: String): String = try {
+        LocalDate.parse(date).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+    } catch (e: Exception) { date }
 
     /**
      * Suma minutos a una hora. Si la hora no es válida, devuelve el texto

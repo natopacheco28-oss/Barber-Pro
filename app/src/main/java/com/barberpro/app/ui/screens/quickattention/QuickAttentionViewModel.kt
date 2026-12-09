@@ -59,6 +59,8 @@ class QuickAttentionViewModel(app: Application) : AndroidViewModel(app) {
     /** Resultado del cobro para el comprobante. */
     data class Receipt(
         val folio: String,
+        val date: String,
+        val time: String,
         val clientName: String,
         val serviceNames: String,
         val barberName: String,
@@ -204,6 +206,8 @@ class QuickAttentionViewModel(app: Application) : AndroidViewModel(app) {
 
                 receipt.value = Receipt(
                     folio = folio,
+                    date = now,
+                    time = start,
                     clientName = client?.fullName ?: "Cliente",
                     serviceNames = items,
                     barberName = barber?.name ?: "",

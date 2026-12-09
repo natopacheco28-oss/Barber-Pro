@@ -295,7 +295,7 @@ private fun UpcomingAppointmentCard(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(
-                        appt.startTime,
+                        DateUtils.formatTime(appt.startTime),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer

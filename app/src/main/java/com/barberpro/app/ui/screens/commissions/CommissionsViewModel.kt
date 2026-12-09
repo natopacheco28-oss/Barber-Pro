@@ -80,7 +80,7 @@ class CommissionsViewModel(app: Application) : AndroidViewModel(app) {
     private val _todaySales = MutableStateFlow<List<SaleEntity>>(emptyList())
     val todaySales: StateFlow<List<SaleEntity>> = _todaySales
 
-    private val dtFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm", Locale("es", "MX"))
+    private val dtFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy hh:mm a", Locale("es", "MX"))
 
     init {
         viewModelScope.launch { clientRepo.getAll().collect { clients.value = it } }

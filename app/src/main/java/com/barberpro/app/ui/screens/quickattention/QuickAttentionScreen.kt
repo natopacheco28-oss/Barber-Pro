@@ -1,5 +1,6 @@
 package com.barberpro.app.ui.screens.quickattention
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -19,8 +20,9 @@ import com.barberpro.app.ui.components.InitialsAvatar
 import com.barberpro.app.ui.components.PrimaryButton
 import com.barberpro.app.ui.components.SectionHeader
 import com.barberpro.app.ui.components.TopBar
+import com.barberpro.app.printer.TicketPrinter
 import com.barberpro.app.util.CurrencyFmt
-import kotlinx.coroutines.flow.firstOrNull
+import com.barberpro.app.util.DateUtils
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -36,6 +38,7 @@ fun QuickAttentionScreen(navController: NavController) {
     val error by vm.error
     val processing by vm.processing
     val searchQuery by vm.searchQuery.collectAsState()
+    var servicesExpanded by remember { mutableStateOf(false) }
 
     // ── Estado final: comprobante ──
     receipt?.let { r ->
@@ -62,6 +65,11 @@ fun QuickAttentionScreen(navController: NavController) {
                         }
                         Text("Venta registrada", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         Text("Folio ${r.folio}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            "${DateUtils.formatDateShort(r.date)} · ${DateUtils.formatTime(r.time)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                         HorizontalDivider()
                         ReceiptRow("Cliente", r.clientName)
                         ReceiptRow("Servicio", r.serviceNames)
@@ -153,9 +161,32 @@ fun QuickAttentionScreen(navController: NavController) {
                 }
             }
 
-            // Paso 2: servicios
+            // Paso 2: servicios (se abre al tocar, para no llenar la pantalla)
             item {
-                SectionHeader("2 · Servicio", "Precio y duración se calculan solos")
+                SectionHeader("2 · Servicio", "Toca para ver la lista")
+                val selectedNames = services
+                    .filter { it.id in vm.selectedServiceIds.value }
+                    .joinToString(", ") { it.name }
+                Card(onClick = { servicesExpanded = !servicesExpanded }, modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                selectedNames.ifBlank { "Seleccionar servicios" },
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                if (selectedNames.isBlank()) "${services.size} servicios disponibles"
+                                else "${vm.selectedServiceIds.value.size} seleccionados · ${CurrencyFmt.format(vm.totalPrice)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(
+                            if (servicesExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = if (servicesExpanded) "Cerrar lista" else "Abrir lista"
+                        )
+                    }
+                }
                 if (services.isEmpty()) {
                     Text(
                         "No hay servicios activos. Créalos desde Servicios.",
@@ -163,28 +194,32 @@ fun QuickAttentionScreen(navController: NavController) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-            }
-            items(services, key = { "s${it.id}" }) { s ->
-                val selected = s.id in vm.selectedServiceIds.value
-                Card(
-                    onClick = { vm.toggleService(s.id) },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer
-                        else MaterialTheme.colorScheme.surface
-                    )
-                ) {
-                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = selected, onCheckedChange = { vm.toggleService(s.id) })
-                        Column(Modifier.weight(1f)) {
-                            Text(s.name, fontWeight = FontWeight.Medium)
-                            Text(
-                                "${s.durationMinutes.takeIf { it > 0 } ?: vm.totalDuration} min",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                if (servicesExpanded) {
+                    Card(Modifier.fillMaxWidth()) {
+                        Column {
+                            services.forEachIndexed { index, s ->
+                                val selected = s.id in vm.selectedServiceIds.value
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable { vm.toggleService(s.id) }
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Checkbox(checked = selected, onCheckedChange = { vm.toggleService(s.id) })
+                                    Column(Modifier.weight(1f)) {
+                                        Text(s.name, fontWeight = FontWeight.Medium)
+                                        Text(
+                                            "${s.durationMinutes.takeIf { it > 0 } ?: vm.totalDuration} min",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Text(CurrencyFmt.format(s.price), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                }
+                                if (index < services.lastIndex) HorizontalDivider()
+                            }
                         }
-                        Text(CurrencyFmt.format(s.price), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
@@ -287,26 +322,11 @@ private suspend fun printReceipt(context: android.content.Context, r: QuickAtten
     val pm = com.barberpro.app.printer.PrinterManager(context)
     val target = pm.lastPrinter()
     if (target == null || !pm.connect(target.address, target)) return
-    val business = try {
-        com.barberpro.app.data.repository.BusinessRepository(
-            (context.applicationContext as com.barberpro.app.BarberProApp).container
-        ).get().firstOrNull()
-    } catch (e: Exception) {
-        null
-    }
-    pm.init(center = false)
-    pm.alignCenter(true)
-    pm.bold(true)
-    pm.printText(business?.name ?: "Barber Pro")
-    pm.bold(false)
-    business?.address?.trim()?.takeIf { it.isNotBlank() }?.let { pm.printText(it) }
-    val contact = listOfNotNull(
-        business?.phone?.trim()?.takeIf { it.isNotBlank() }?.let { "Tel: $it" },
-        business?.whatsapp?.trim()?.takeIf { it.isNotBlank() && it != business?.phone?.trim() }?.let { "WhatsApp: $it" }
-    ).joinToString("  ·  ")
-    if (contact.isNotBlank()) pm.printText(contact)
-    pm.alignCenter(false)
+    val ticket = TicketPrinter.load(context)
+    TicketPrinter.printHeader(pm, ticket)
     pm.printText("Comprobante ${r.folio}")
+    pm.printText("Fecha: ${DateUtils.formatDateShort(r.date)}")
+    pm.printText("Hora: ${DateUtils.formatTime(r.time)}")
     pm.printText("--------------------------------")
     pm.printText("Cliente: ${r.clientName}")
     pm.printText("Servicio: ${r.serviceNames}")
@@ -317,9 +337,7 @@ private suspend fun printReceipt(context: android.content.Context, r: QuickAtten
     pm.printText("TOTAL: ${"%.2f".format(r.total)}")
     pm.bold(false)
     if (r.pointsEarned > 0) pm.printText("Puntos: +${r.pointsEarned}")
-    pm.printText("--------------------------------")
-    pm.printText("powered by Nathanael Pacheco")
-    pm.printText("986 110 7921 - Sistemas a tu medida")
+    TicketPrinter.printFooter(pm, ticket)
     pm.feed(2)
     pm.cut()
     pm.disconnect()

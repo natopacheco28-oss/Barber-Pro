@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.barberpro.app.data.local.entities.BusinessEntity
 import com.barberpro.app.data.repository.BusinessRepository
+import com.barberpro.app.util.DateUtils
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 
@@ -70,8 +71,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                     currency = currency.value.trim().ifBlank { "MXN" },
                     taxRate = taxRate.value.replace(',', '.').toDoubleOrNull() ?: 0.0,
                     defaultAppointmentDuration = defaultDuration.value.toIntOrNull() ?: 30,
-                    openTime = openTime.value.ifBlank { "09:00" },
-                    closeTime = closeTime.value.ifBlank { "20:00" },
+                    openTime = DateUtils.normalizeTime(openTime.value) ?: "09:00",
+                    closeTime = DateUtils.normalizeTime(closeTime.value) ?: "20:00",
                     workingDays = workingDays.value.ifBlank { "1,2,3,4,5,6" },
                     loyaltyEnabled = loyaltyEnabled.value
                 )

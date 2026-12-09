@@ -88,7 +88,7 @@ private fun DailyView(
                     Card(onClick = { navController.navigate(appointmentDetailRoute(a.id)) }, modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("${a.startTime} - ${a.endTime}", fontWeight = FontWeight.SemiBold)
+                                Text("${DateUtils.formatTime(a.startTime)} - ${DateUtils.formatTime(a.endTime)}", fontWeight = FontWeight.SemiBold)
                                 Text(statusLabel(a.status), style = MaterialTheme.typography.bodySmall, color = statusColor(a.status))
                             }
                             Text(CurrencyFmt.format(a.price), fontWeight = FontWeight.Bold)

@@ -38,16 +38,28 @@ fun NewAppointmentScreen(navController: NavController) {
                     }
                 }
             }
-            // Services multi-select
+            // Services multi-select: la lista se abre al tocar, no ocupa la pantalla
             Text("Servicios", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-            services.forEach { s ->
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Checkbox(checked = s.id in vm.selectedServiceIds.value, onCheckedChange = {
-                        val cur = vm.selectedServiceIds.value.toMutableSet()
-                        if (it) cur.add(s.id) else cur.remove(s.id)
-                        vm.selectedServiceIds.value = cur
-                    })
-                    Text("${s.name} - ${CurrencyFmt.format(s.price)} (${s.durationMinutes} min)")
+            var servicesExpanded by remember { mutableStateOf(false) }
+            ExposedDropdownMenuBox(expanded = servicesExpanded, onExpandedChange = { servicesExpanded = it }) {
+                OutlinedTextField(
+                    value = services.filter { it.id in vm.selectedServiceIds.value }.joinToString(", ") { it.name },
+                    onValueChange = {}, readOnly = true, label = { Text("Seleccionar servicios") },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = servicesExpanded) },
+                    modifier = Modifier.menuAnchor().fillMaxWidth()
+                )
+                ExposedDropdownMenu(expanded = servicesExpanded, onDismissRequest = { servicesExpanded = false }) {
+                    services.forEach { s ->
+                        DropdownMenuItem(
+                            text = { Text("${s.name} - ${CurrencyFmt.format(s.price)} (${s.durationMinutes} min)") },
+                            leadingIcon = { Checkbox(checked = s.id in vm.selectedServiceIds.value, onCheckedChange = null) },
+                            onClick = {
+                                val cur = vm.selectedServiceIds.value.toMutableSet()
+                                if (!cur.add(s.id)) cur.remove(s.id)
+                                vm.selectedServiceIds.value = cur
+                            }
+                        )
+                    }
                 }
             }
             // Barber selector
@@ -67,7 +79,16 @@ fun NewAppointmentScreen(navController: NavController) {
                 }
             }
             OutlinedTextField(value = vm.date.value, onValueChange = { vm.date.value = it }, label = { Text("Fecha (yyyy-MM-dd)") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = vm.startTime.value, onValueChange = { vm.startTime.value = it }, label = { Text("Hora (HH:mm)") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(
+                value = vm.startTime.value,
+                onValueChange = { vm.startTime.value = it },
+                label = { Text("Hora (ej. 6:05 PM)") },
+                supportingText = {
+                    val shown = com.barberpro.app.util.DateUtils.formatTime(vm.startTime.value)
+                    Text("Se guarda como $shown")
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
             OutlinedTextField(value = vm.observations.value, onValueChange = { vm.observations.value = it }, label = { Text("Observaciones") }, modifier = Modifier.fillMaxWidth())
 
             // Resumen de precio y duración con explicación

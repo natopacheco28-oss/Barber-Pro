@@ -250,4 +250,4 @@ private fun iconFor(type: String): Pair<ImageVector, Color> = when (type) {
 }
 
 private fun formatTs(ts: Long): String =
-    SimpleDateFormat("dd MMM yyyy · HH:mm", Locale("es", "MX")).format(Date(ts))
+    SimpleDateFormat("dd MMM yyyy · hh:mm a", Locale("es", "MX")).format(Date(ts))

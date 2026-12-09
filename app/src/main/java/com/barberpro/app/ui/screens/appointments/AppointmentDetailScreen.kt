@@ -20,8 +20,10 @@ import com.barberpro.app.data.repository.BusinessRepository
 import com.barberpro.app.data.repository.WhatsAppRepository
 import com.barberpro.app.ui.components.SectionHeader
 import com.barberpro.app.ui.components.StatusChip
+import com.barberpro.app.printer.TicketPrinter
 import com.barberpro.app.ui.components.TopBar
 import com.barberpro.app.util.CurrencyFmt
+import com.barberpro.app.util.DateUtils
 import com.barberpro.app.util.NotificationHelper
 import com.barberpro.app.util.WhatsAppHelper
 import com.barberpro.app.util.WhatsAppTemplates
@@ -41,8 +43,6 @@ fun AppointmentDetailScreen(navController: NavController, appointmentId: Long) {
     val services by vm.services.collectAsState()
     val scope = rememberCoroutineScope()
     val businessName = remember { mutableStateOf("Barber Pro") }
-    val businessAddress = remember { mutableStateOf("") }
-    val businessContact = remember { mutableStateOf("") }
     var printMessage by remember { mutableStateOf<String?>(null) }
 
     // Plantillas de WhatsApp (DataStore)
@@ -58,11 +58,6 @@ fun AppointmentDetailScreen(navController: NavController, appointmentId: Long) {
         val container = (context.applicationContext as com.barberpro.app.BarberProApp).container
         val business = BusinessRepository(container).get().firstOrNull()
         businessName.value = business?.name ?: "Barber Pro"
-        businessAddress.value = business?.address?.trim().orEmpty()
-        businessContact.value = listOfNotNull(
-            business?.phone?.trim()?.takeIf { it.isNotBlank() }?.let { "Tel: $it" },
-            business?.whatsapp?.trim()?.takeIf { it.isNotBlank() && it != business?.phone?.trim() }?.let { "WhatsApp: $it" }
-        ).joinToString("  ·  ")
     }
 
     Scaffold(topBar = { TopBar(title = "Detalle de cita", onBack = { navController.popBackStack() }) }) { padding ->
@@ -95,8 +90,8 @@ fun AppointmentDetailScreen(navController: NavController, appointmentId: Long) {
                 Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         DetailRow("Servicios", services.joinToString { it.name })
-                        DetailRow("Fecha", a.date)
-                        DetailRow("Horario", "${a.startTime} - ${a.endTime}")
+                        DetailRow("Fecha", DateUtils.formatDate(a.date))
+                        DetailRow("Horario", "${DateUtils.formatTime(a.startTime)} - ${DateUtils.formatTime(a.endTime)}")
                         DetailRow("Duración", "${a.durationMinutes} min")
                         DetailRow("Precio", CurrencyFmt.format(a.price))
                         if (a.discount > 0) DetailRow("Descuento", CurrencyFmt.format(a.discount))
@@ -182,7 +177,7 @@ fun AppointmentDetailScreen(navController: NavController, appointmentId: Long) {
                                         WhatsAppTemplates.VAR_CLIENTE to clientName,
                                         WhatsAppTemplates.VAR_NEGOCIO to businessName.value,
                                         WhatsAppTemplates.VAR_FECHA to a.date,
-                                        WhatsAppTemplates.VAR_HORA to a.startTime,
+                                        WhatsAppTemplates.VAR_HORA to DateUtils.formatTime(a.startTime),
                                         WhatsAppTemplates.VAR_SERVICIO to serviceNames,
                                         WhatsAppTemplates.VAR_BARBERO to "",
                                         WhatsAppTemplates.VAR_PRECIO to CurrencyFmt.format(a.price),
@@ -263,27 +258,19 @@ fun AppointmentDetailScreen(navController: NavController, appointmentId: Long) {
                             printMessage = "Sin impresora conectada. Configúrala en Más › Impresoras."
                             return@launch
                         }
-                        printer.init(center = false)
-                        printer.alignCenter(true)
-                        printer.bold(true)
-                        printer.printText(businessName.value)
-                        printer.bold(false)
-                        if (businessAddress.value.isNotBlank()) printer.printText(businessAddress.value)
-                        if (businessContact.value.isNotBlank()) printer.printText(businessContact.value)
-                        printer.alignCenter(false)
+                        val ticket = TicketPrinter.load(context)
+                        TicketPrinter.printHeader(printer, ticket)
                         printer.printText("CITA #${a.id}")
+                        printer.printText("Fecha: ${DateUtils.formatDateShort(a.date)}")
+                        printer.printText("Hora: ${DateUtils.formatTime(a.startTime)} - ${DateUtils.formatTime(a.endTime)}")
                         printer.printText("--------------------------------")
                         printer.printText("Cliente: ${client?.fullName ?: "-"}")
                         printer.printText("Servicios: $serviceNames")
-                        printer.printText("Fecha: ${a.date}")
-                        printer.printText("Hora: ${a.startTime} - ${a.endTime}")
                         printer.printText("--------------------------------")
                         printer.bold(true)
                         printer.printText("TOTAL: ${CurrencyFmt.format(a.price)}")
                         printer.bold(false)
-                        printer.printText("--------------------------------")
-                        printer.printText("powered by Nathanael Pacheco")
-                        printer.printText("986 110 7921 - Sistemas a tu medida")
+                        TicketPrinter.printFooter(printer, ticket)
                         printer.feed(2)
                         printer.cut()
                         printMessage = "Ticket enviado a la impresora"

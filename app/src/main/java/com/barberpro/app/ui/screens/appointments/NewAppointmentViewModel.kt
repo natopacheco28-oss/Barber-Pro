@@ -92,7 +92,7 @@ class NewAppointmentViewModel(app: Application) : AndroidViewModel(app) {
         }
         val startText = DateUtils.normalizeTime(startTime.value)
         if (startText == null) {
-            error.value = "La hora no es válida. Usa el formato HH:mm de 24 horas (ejemplo: 09:30)"
+            error.value = "La hora no es válida. Usa el formato de 12 horas (ejemplo: 6:05 PM) o 24 horas (ejemplo: 18:05)"
             return false
         }
         val ids = selectedServiceIds.value.joinToString(",")
