@@ -1,0 +1,15 @@
+export type View =
+  | 'inicio'
+  | 'agenda'
+  | 'cobrar'
+  | 'atencion'
+  | 'clientes'
+  | 'mas'
+  | 'servicios'
+  | 'barberos'
+  | 'caja'
+  | 'fidelidad'
+  | 'reportes'
+  | 'notificaciones'
+  | 'impresoras'
+  | 'ajustes';
